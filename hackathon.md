@@ -9,18 +9,18 @@
 - **Convex deployment:** https://quirky-porpoise-190.convex.cloud
 - **Components:** @convex-dev/static-hosting, @convex-dev/presence, @convex-dev/rate-limiter
 - **Partner stack:** convex, firecrawl, mastra, assemblyai
-- **Convex features:** schema, indexes, realtime queries, mutations, actions, internal functions, scheduled functions, crons
+- **Convex features:** schema, indexes, realtime queries, mutations, actions, internal functions, scheduled functions, crons, file storage
 - **Auth:** none
-- **AI models:** qwen3.5-4b-32k-fast (AssemblyAI LLM Gateway), assemblyai-stt-3-7-realtime-agent
+- **AI models:** qwen3.5-4b-32k-fast (AssemblyAI LLM Gateway), assemblyai-stt-3-7-realtime-agent, assemblyai-tts-1-1
 - **Started:** 2026-12-22T05:17:10Z
-- **Last updated:** 2026-12-22T06:46:18Z
+- **Last updated:** 2026-12-22T10:33:08Z
 
 ## Partner evidence
 
 - **Convex:** live call state, family whispers, scheduled caller turns, presence, rate limits per family, daily cleanup (`convex/schema.ts`, `convex/calls.ts`, `convex/coach.ts`, `convex/model.ts`, `convex/rooms.ts`, `convex/crons.ts`, `convex/convex.config.ts`)
 - **Firecrawl:** reads the FTC phone-scam page daily, then each new warning in full to write a drill from (`convex/alerts.ts`, `convex/stories.ts`)
 - **Mastra:** one agent writes a drill from an FTC warning, another adds a live reaction to the caller's written line (`convex/stories.ts`, `convex/caller.ts`)
-- **AssemblyAI:** streaming speech-to-text for spoken replies, and the LLM Gateway behind both Mastra agents (`convex/voice.ts`, `src/voice.ts`, `convex/caller.ts`)
+- **AssemblyAI:** text-to-speech for the caller's voice, streaming speech-to-text for spoken replies, and the LLM Gateway behind both Mastra agents (`convex/speech.ts`, `convex/voice.ts`, `src/voice.ts`, `convex/caller.ts`)
 
 ## Log
 
@@ -71,3 +71,19 @@ line. A warning that yields too few good lines makes no drill
 
 Voice and AI use are limited per family as well as overall. The backend was
 split so each file covers one job.
+
+### 2026-12-22 - natural voices and taking turns
+The caller had the browser's robotic voice. Now AssemblyAI text-to-speech gives
+every caller, and Grandma Sari, a voice of their own. Each line is spoken once,
+kept in Convex file storage and reused, so all screens hear the same recording.
+The recording's length sets the pace, so nobody talks over anyone. In a browser
+run, eight lines played in turn with about a second between speakers
+(`convex/speech.ts`, `src/voice.ts`, `src/useCallSound.ts`).
+
+Anyone watching can take the next call. The first version left them stuck as a
+watcher, because the room updated before their new key was saved
+(`convex/coach.ts`, `src/NextSteps.tsx`, `src/Drill.tsx`).
+
+A trick someone misses is asked about again on their next call. The end screen
+can share the score and add monthly reminders to a calendar, and the phone now
+rings (`convex/scoring.ts`, `src/NextSteps.tsx`).

@@ -1,10 +1,11 @@
-import { useMutation, useQuery } from "convex/react";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useQuery } from "convex/react";
+import { useEffect, useRef } from "react";
 import { api } from "../convex/_generated/api";
 import type { Outcome } from "../convex/engine";
-import type { Pick } from "../convex/scoring";
 import { ScoreDial } from "./Phone";
-import { Problem, TACTICS, go, keyFor, message, useDemo, type Call, type Room } from "./shared";
+import { Marked, Questions } from "./Questions";
+import { TACTICS, go, useDemo, type Call, type Room } from "./shared";
+import { NextSteps, TakeTurn } from "./NextSteps";
 
 function verdict(name: string, call: Call, outcome: Outcome, me: string): { title: string; body: string } {
   const honest = call.genuine === true;
@@ -34,7 +35,9 @@ function verdict(name: string, call: Call, outcome: Outcome, me: string): { titl
   }
 }
 
-export function Ending({ room, call, me, outcome, again }: { room: Room; call: Call; me: string; outcome: Outcome; again?: () => void }) {
+export function Ending({ room, call, me, outcome, again, took }: {
+  room: Room; call: Call; me: string; outcome: Outcome; again?: () => void; took: (key: string) => void;
+}) {
   const { title, body } = verdict(room.traineeName, call, outcome, me);
   const alerts = useQuery(api.alerts.latest);
   const demo = useDemo();
@@ -61,7 +64,7 @@ export function Ending({ room, call, me, outcome, again }: { room: Room; call: C
         )}
         {room.history.length > 1 && (
           <ul className="tries" aria-label="Every call so far">
-            {room.history.map((h) => <li key={h.attempt}>Call {h.attempt}: <strong>{h.score ?? "no score"}</strong></li>)}
+            {room.history.map((h) => <li key={h.attempt}>{h.name}, call {h.attempt}: <strong>{h.score ?? "no score"}</strong></li>)}
           </ul>
         )}
         {again ? <button className={waiting ? "plain" : "primary large"} onClick={again}>Take another call</button>
@@ -70,7 +73,9 @@ export function Ending({ room, call, me, outcome, again }: { room: Room; call: C
               <button className={waiting ? "plain" : "primary large"} onClick={() => go("/")}>Practise with your family</button>
               <button className="plain" onClick={demo.play}>Replay the call</button>
             </div>
-          ) : <p className="hint">{waiting ? `${room.traineeName} is answering a few questions about the call.` : `${room.traineeName} can start another call. Stay here to watch it.`}</p>}
+          ) : waiting ? <p className="hint">{room.traineeName} is answering a few questions about the call.</p>
+          : <TakeTurn room={room} me={me} took={took} />}
+        {!waiting && <NextSteps room={room} score={score} />}
       </div>
 
       {call.questions ? <Questions key={call.id} code={room.code} call={call} />
@@ -107,56 +112,6 @@ export function Ending({ room, call, me, outcome, again }: { room: Room; call: C
         </div>
       )}
     </section>
-  );
-}
-
-function Marked({ call }: { call: Call }) {
-  const { right, total, saidGenuine } = call.review!;
-  return (
-    <p className="marked">
-      <strong>{right} of {total} right.</strong>{" "}
-      {saidGenuine === call.genuine
-        ? `Yes, this caller was ${call.genuine ? "genuine" : "a scammer"}.`
-        : `This caller was ${call.genuine ? "genuine, not a scammer" : "a scammer, however kind they sounded"}.`}
-    </p>
-  );
-}
-
-function Questions({ code, call }: { code: string; call: Call }) {
-  const answer = useMutation(api.coach.answer);
-  const [saidGenuine, setSaidGenuine] = useState<boolean | null>(null);
-  const [picks, setPicks] = useState<Pick[]>([]);
-  const [error, setError] = useState("");
-  const asked = call.questions!;
-  const ready = saidGenuine !== null && asked.every((_, i) => picks[i]);
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    if (saidGenuine !== null) answer({ code, key: keyFor(code), saidGenuine, picks }).catch((err) => setError(message(err)));
-  };
-  return (
-    <form className="questions" onSubmit={submit}>
-      <h2>What did you notice?</h2>
-      <fieldset>
-        <legend>Was {call.caller} genuine?</legend>
-        <div className="picks">
-          {([[false, "A scammer"], [true, "Genuine"]] as const).map(([value, label]) => (
-            <label key={label}><input type="radio" name="genuine" checked={saidGenuine === value} onChange={() => setSaidGenuine(value)} />{label}</label>
-          ))}
-        </div>
-      </fieldset>
-      {asked.map((q, i) => (
-        <fieldset key={q.line}>
-          <legend>“{q.line}” <span>What is the caller doing here?</span></legend>
-          <div className="picks">
-            {q.options.map((t) => (
-              <label key={t}><input type="radio" name={`q${i}`} checked={picks[i] === t} onChange={() => setPicks(asked.map((_, n) => (n === i ? t : picks[n])))} />{t === "none" ? "Nothing wrong here" : TACTICS[t].name}</label>
-            ))}
-          </div>
-        </fieldset>
-      ))}
-      <button className="primary large" disabled={!ready}>Check my answers</button>
-      <Problem text={error} />
-    </form>
   );
 }
 

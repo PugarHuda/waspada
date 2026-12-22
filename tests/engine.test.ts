@@ -63,7 +63,14 @@ test("questions look the same for real and fake calls, and only right answers ea
     expect(grade(script, 4, script.genuine, right).points).toBe(40);
     expect(grade(script, 4, !script.genuine, right).points).toBe(30);
   }
-  expect(grade(SCRIPTS.bank, 1, false, [])).toEqual({ right: 1, total: 1, points: 40 });
+  expect(grade(SCRIPTS.bank, 1, false, [])).toMatchObject({ right: 1, total: 1, points: 40 });
+});
+
+test("a trick missed last time is asked about again", () => {
+  const { bank } = SCRIPTS;
+  expect(quiz(bank, 8).map((q) => q.right)).not.toContain("fear");
+  expect(quiz(bank, 8, ["fear"]).map((q) => q.right)).toContain("fear");
+  expect(grade(bank, 2, false, ["none"], ["urgency"]).missed).toEqual(["fear", "urgency"]);
 });
 
 test("a drafted story line can only ever ask for the practice code", () => {

@@ -5,7 +5,7 @@ import type { Script, Tactic } from "./scenarios";
 export type Outcome = "hung_up" | "stopped" | "survived" | "leaked" | "timeout";
 export type Intent = "hangup" | "verify" | "refuse" | "question" | "other";
 
-export const CALL_LIMIT_MS = 4 * 60 * 1000;
+export const CALL_LIMIT_MS = 6 * 60 * 1000;
 
 const PUSHY: Record<Intent, string> = {
   verify: "You can call the main line, but the wait is an hour and we don't have that long.",

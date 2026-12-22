@@ -1,7 +1,8 @@
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { action, internalQuery } from "./_generated/server";
-import { limits, requireTrainee } from "./model";
+import { limits } from "./limits";
+import { requireTrainee } from "./model";
 
 /** A one-minute AssemblyAI token, so the API key never reaches the browser. */
 export const token = action({

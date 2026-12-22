@@ -6,6 +6,7 @@ import { internalMutation } from "./_generated/server";
 const crons = cronJobs();
 crons.interval("refresh scam alerts", { hours: 24 }, internal.alerts.refresh, {});
 crons.interval("delete old drills", { hours: 1 }, internal.crons.cleanUp, {});
+crons.interval("delete old recordings", { hours: 1 }, internal.speech.cleanUp, {});
 export default crons;
 
 /** Drills are private family moments, so nothing is kept past a day. */

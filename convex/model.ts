@@ -1,23 +1,14 @@
-// Shared by the public functions: finding rooms, starting and ending calls, spending limits.
-import { HOUR, MINUTE, RateLimiter } from "@convex-dev/rate-limiter";
+// Shared by the public functions: finding rooms, starting and ending calls.
 import { ConvexError } from "convex/values";
-import { components, internal } from "./_generated/api";
+import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { CALL_LIMIT_MS, type Outcome } from "./engine";
+import { limits } from "./limits";
 import { SCRIPTS, type Script } from "./scenarios";
 import { decision } from "./scoring";
 
 const LETTERS = "ABCDEFGHJKMNPQRSTUVWXYZ";
-
-// The per-room limits are passed the room id, so one family can't use up everyone's share.
-export const limits = new RateLimiter(components.rateLimiter, {
-  createRoom: { kind: "token bucket", rate: 60, period: MINUTE, capacity: 120 },
-  aiLinePerRoom: { kind: "token bucket", rate: 40, period: HOUR, capacity: 40 },
-  aiLine: { kind: "fixed window", rate: 1200, period: HOUR },
-  voicePerRoom: { kind: "token bucket", rate: 8, period: HOUR, capacity: 8 },
-  voice: { kind: "fixed window", rate: 400, period: HOUR },
-});
 
 export const randomInt = (max: number) => crypto.getRandomValues(new Uint32Array(1))[0] % max;
 
@@ -71,6 +62,9 @@ export async function startCall(ctx: MutationCtx, room: Doc<"rooms">) {
   const callId = await ctx.db.insert("calls", {
     roomId: room._id,
     attempt: (before[0]?.attempt ?? 0) + 1,
+    trainee: room.traineeName,
+    // What they missed last time comes up again in the questions.
+    focus: before.find((c) => c.trainee === room.traineeName)?.review?.missed,
     script: await pickScript(ctx, before.map((c) => c.script)),
     practiceCode: String(100000 + randomInt(900000)),
     heard: "",

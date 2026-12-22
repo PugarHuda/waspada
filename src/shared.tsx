@@ -4,6 +4,7 @@ import type { FunctionReturnType } from "convex/server";
 import { useState } from "react";
 import { api } from "../convex/_generated/api";
 import type { Tactic } from "../convex/scenarios";
+import { unlock } from "./voice";
 
 export type Room = NonNullable<FunctionReturnType<typeof api.rooms.view>>;
 export type Call = NonNullable<Room["call"]>;
@@ -27,6 +28,7 @@ export function useDemo() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const play = async () => {
+    unlock();
     setBusy(true);
     setError("");
     try { go(`/r/${await createDemo()}`); } catch (e) { setError(message(e)); setBusy(false); }

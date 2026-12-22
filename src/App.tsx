@@ -58,7 +58,7 @@ function Home() {
           <button className="stop" onClick={demo.play} disabled={demo.busy}>
             {demo.busy ? "Connecting…" : "Listen in on a scam call"}
           </button>
-          <p className="hint">Takes a minute. Help Grandma Sari before she reads out her code.</p>
+          <p className="hint">Sound on. Takes about a minute and a half. Help Grandma Sari before she reads out her code.</p>
           <Problem text={demo.error} />
         </div>
         <WallPhone />
@@ -101,7 +101,7 @@ function Judges() {
     <section className="prose">
       <h1>See it in a minute</h1>
       <ol>
-        <li><strong>Start the call below.</strong> It plays itself. Every line is written to Convex and pushed to every open screen.</li>
+        <li><strong>Turn your sound on and start the call below.</strong> It plays itself. Every line is written to Convex and pushed to every open screen.</li>
         <li><strong>Whisper to Grandma Sari.</strong> She does what you tell her. Say nothing, and she reads out the code.</li>
         <li><strong>Open the same link in a second window.</strong> Whisper or cut the line in one, and watch the other.</li>
         <li><strong>Answer the questions afterwards.</strong> They make up 40 of the 100 points.</li>

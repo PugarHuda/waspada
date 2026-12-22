@@ -1,6 +1,5 @@
 // The family's side: whispering help during a call, and the questions that come after it.
 import { ConvexError, v, type Infer } from "convex/values";
-import type { Doc } from "./_generated/dataModel";
 import { mutation } from "./_generated/server";
 import { grade, quiz } from "./scoring";
 import { cleanName, endCall, liveCall, recentMessages, roomByCode } from "./model";
@@ -47,34 +46,6 @@ export const stop = mutation({
   },
 });
 
-export const DEMO_NAME = "Grandma Sari";
-const DEMO_SCRIPT = [
-  "Yes, this is Sari. Is something wrong?",
-  "Two thousand dollars? No, I never bought a phone!",
-  "Oh dear. Please stop it, what do I do?",
-  "All right. I won't tell anyone.",
-  "Wait, it just came. Let me find my glasses.",
-];
-const DEMO_ANSWERS: Record<Whisper, string> = {
-  breathe: "Let me sit down for a moment. I need to think about this.",
-  ask_branch: "Which branch are you calling from, young man?",
-  call_back: "I'd rather ring the bank myself, on the number on my card.",
-  no_code: "My family says I should never read out a code.",
-  hang_up: "I'm going to hang up now. Goodbye.",
-};
-
-/** In the demo, Grandma Sari follows whatever the visitor whispers. Left alone, she reads out the code. */
-export function demoReply(call: Doc<"calls">, newestFirst: Doc<"messages">[]): string {
-  const lastReply = newestFirst.findIndex((m) => m.role === "trainee");
-  const sinceThen = lastReply < 0 ? newestFirst : newestFirst.slice(0, lastReply);
-  const whispered = sinceThen.find((m) => m.whisper)?.whisper;
-  if (whispered) return DEMO_ANSWERS[whispered];
-  const next = DEMO_SCRIPT[call.linesDelivered - 1];
-  if (next) return next;
-  if (newestFirst.some((m) => m.whisper === "no_code")) return "No. I was told never to read out that code.";
-  return `Here it is. ${call.practiceCode.slice(0, 3)} ${call.practiceCode.slice(3)}.`;
-}
-
 /** Was it real, and what was the caller doing? Worth 40 of the 100 points, and answered once. */
 export const answer = mutation({
   args: { code: v.string(), key: v.optional(v.string()), saidGenuine: v.boolean(), picks: v.array(pick) },
@@ -85,8 +56,25 @@ export const answer = mutation({
     if (!room || (!room.isDemo && room.traineeKey !== key)) throw new ConvexError("Only the person practising can do that.");
     const call = room.currentCall && (await ctx.db.get(room.currentCall));
     if (!call || !call.outcome || call.outcome === "timeout" || call.review) return null;
-    if (picks.length !== quiz(call.script, call.linesDelivered).length) throw new ConvexError("Answer every question first.");
-    await ctx.db.patch(call._id, { review: { saidGenuine, ...grade(call.script, call.linesDelivered, saidGenuine, picks) } });
+    if (picks.length !== quiz(call.script, call.linesDelivered, call.focus).length) throw new ConvexError("Answer every question first.");
+    await ctx.db.patch(call._id, { review: { saidGenuine, ...grade(call.script, call.linesDelivered, saidGenuine, picks, call.focus) } });
     return null;
+  },
+});
+
+/** Hands the phone to someone else in the family. Their key replaces the last one. */
+export const takeTurn = mutation({
+  args: { code: v.string(), name: v.string() },
+  returns: v.string(),
+  handler: async (ctx, { code, name }) => {
+    const room = await roomByCode(ctx, code);
+    const call = room?.currentCall && (await ctx.db.get(room.currentCall));
+    // Never during a call, nor while the last person is still answering their questions.
+    if (!room || room.isDemo || !call || !call.outcome || !(call.review || call.outcome === "timeout")) {
+      throw new ConvexError("The phone isn't free yet. Wait for this turn to finish.");
+    }
+    const traineeKey = crypto.randomUUID();
+    await ctx.db.patch(room._id, { traineeKey, traineeName: cleanName(name, "Someone"), currentCall: undefined });
+    return traineeKey;
   },
 });

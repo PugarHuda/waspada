@@ -9,16 +9,20 @@
  */
 
 import type * as alerts from "../alerts.js";
+import type * as callView from "../callView.js";
 import type * as caller from "../caller.js";
 import type * as calls from "../calls.js";
 import type * as coach from "../coach.js";
 import type * as crons from "../crons.js";
+import type * as demo from "../demo.js";
 import type * as engine from "../engine.js";
+import type * as limits from "../limits.js";
 import type * as model from "../model.js";
 import type * as presence from "../presence.js";
 import type * as rooms from "../rooms.js";
 import type * as scenarios from "../scenarios.js";
 import type * as scoring from "../scoring.js";
+import type * as speech from "../speech.js";
 import type * as stories from "../stories.js";
 import type * as voice from "../voice.js";
 
@@ -30,16 +34,20 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   alerts: typeof alerts;
+  callView: typeof callView;
   caller: typeof caller;
   calls: typeof calls;
   coach: typeof coach;
   crons: typeof crons;
+  demo: typeof demo;
   engine: typeof engine;
+  limits: typeof limits;
   model: typeof model;
   presence: typeof presence;
   rooms: typeof rooms;
   scenarios: typeof scenarios;
   scoring: typeof scoring;
+  speech: typeof speech;
   stories: typeof stories;
   voice: typeof voice;
 }>;

@@ -1,0 +1,127 @@
+import { useAction, useMutation } from "convex/react";
+import { useEffect, useRef, useState } from "react";
+import { api } from "../convex/_generated/api";
+import { Problem, message, type Call, type Room } from "./shared";
+import { listen, type Mic } from "./voice";
+
+const WHISPERS = [
+  ["breathe", "Take a breath"],
+  ["ask_branch", "Ask which branch"],
+  ["call_back", "Ring them back yourself"],
+  ["no_code", "Don’t read out the code"],
+  ["hang_up", "Hang up now"],
+] as const;
+
+/** The family's controls. Whispering comes first: the aim is that the person on the phone ends it alone. */
+export function Coach({ call, code, me, trainee }: { call: Call; code: string; me: string; trainee: string }) {
+  const stop = useMutation(api.coach.stop);
+  const whisper = useMutation(api.coach.send);
+  const [error, setError] = useState("");
+  const said = call.messages.findLast((m) => m.role === "family");
+  const run = (work: Promise<null>) => { setError(""); work.catch((e) => setError(message(e))); };
+  return (
+    <>
+      <section className="whispers" aria-labelledby="whisper">
+        <h2 id="whisper">Whisper to {trainee}</h2>
+        <div>{WHISPERS.map(([id, label]) => (
+          <button key={id} onClick={() => run(whisper({ code, name: me, whisper: id }))}>{label}</button>
+        ))}</div>
+        <p aria-live="polite">{said ? `${said.from === me ? "You" : said.from} whispered: “${said.text}”` : "The caller can’t hear you."}</p>
+      </section>
+      <div className="bar">
+        <button className="stop cut" onClick={() => run(stop({ code, name: me }))}>Cut the line</button>
+      </div>
+      <p className="hint">Cutting the line ends the call for everyone. It’s the last resort.</p>
+      <Problem text={error} />
+    </>
+  );
+}
+
+const QUICK = ["Who is this?", "What should I do?", "I’ll call them back myself", "No, I won’t do that"];
+
+export function TraineeControls({ room, call, secret }: { room: Room; call: Call; secret: string }) {
+  const args = { code: room.code, key: secret };
+  const say = useMutation(api.calls.say);
+  const hangUp = useMutation(api.calls.hangUp);
+  const [text, setText] = useState("");
+  const [error, setError] = useState("");
+  // A whisper stays up until the person has answered the caller.
+  const whisper = call.messages.slice(call.messages.findLastIndex((m) => m.role === "trainee") + 1).findLast((m) => m.role === "family");
+  const send = (words: string) => {
+    if (!words.trim()) return;
+    setError("");
+    say({ ...args, text: words }).catch((e) => setError(message(e)));
+  };
+  return (
+    <>
+      {whisper && (
+        <div className="whisper" role="alert" key={whisper.id}>
+          <span>{whisper.from} whispers</span>
+          <p>{whisper.text}</p>
+        </div>
+      )}
+      <div className="sms">
+        <span>New text message</span>
+        <p>Your code is <strong>{call.practiceCode?.replace(/(...)/, "$1 ")}</strong>. Never share it with anyone.</p>
+      </div>
+      {room.voiceReady && <Microphone args={args} send={send} />}
+      <form className="reply" onSubmit={(e) => { e.preventDefault(); send(text); setText(""); }}>
+        <label htmlFor="reply">Your reply</label>
+        <div className="row">
+          <input id="reply" value={text} onChange={(e) => setText(e.target.value)} maxLength={400} autoComplete="off" />
+          <button className="primary">Say it</button>
+        </div>
+      </form>
+      <div className="quick">{QUICK.map((q) => <button key={q} className="plain" onClick={() => send(q)}>{q}</button>)}</div>
+      <Problem text={error} />
+      <div className="bar">
+        <button className="stop wide" onClick={() => hangUp(args).catch((e) => setError(message(e)))}>Hang up</button>
+      </div>
+    </>
+  );
+}
+
+function Microphone({ args, send }: { args: { code: string; key: string }; send: (t: string) => void }) {
+  const token = useAction(api.voice.token);
+  const mic = useRef<Mic | null>(null);
+  const gone = useRef(false);
+  const [state, setState] = useState<"off" | "opening" | "on">("off");
+  const [partial, setPartial] = useState("");
+  const [note, setNote] = useState("");
+  useEffect(() => {
+    gone.current = false;
+    return () => { gone.current = true; mic.current?.stop(); };
+  }, []);
+
+  const toggle = async () => {
+    if (state === "on") return mic.current?.stop();
+    setState("opening");
+    setNote("");
+    try {
+      const t = await token(args);
+      if (!t) throw new Error("no token");
+      const opened = await listen(t, {
+        partial: setPartial,
+        final: (words) => { setPartial(""); send(words); },
+        closed: () => { setPartial(""); setState("off"); },
+      });
+      // The call may have ended while the browser asked for permission.
+      if (gone.current) return opened.stop();
+      mic.current = opened;
+      setState("on");
+    } catch (e) {
+      setState("off");
+      setNote(e instanceof DOMException && e.name === "NotAllowedError"
+        ? "The microphone is blocked. Allow it in your browser, or type your reply."
+        : "Voice isn’t available right now. Type your reply instead.");
+    }
+  };
+  return (
+    <div>
+      <button className="primary wide" onClick={toggle} disabled={state === "opening"} aria-pressed={state === "on"}>
+        {{ off: "Speak your replies", opening: "Opening the microphone…", on: "Listening. Press to stop" }[state]}
+      </button>
+      <p className="hint" aria-live="polite">{partial || note}</p>
+    </div>
+  );
+}

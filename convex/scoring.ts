@@ -24,16 +24,18 @@ const ALL: Tactic[] = ["authority", "fear", "urgency", "isolation", "secret", "c
 export type Pick = Tactic | "none";
 
 /**
- * The lines to ask about afterwards, three at most, one per tactic. "none" is always an option,
- * and honest calls get questions too, so the questions never give away which kind of call it was.
+ * The lines to ask about afterwards, three at most, one per tactic, "none" always an option,
+ * starting with what this person missed before. Honest calls get questions too, so they never give away which kind of call it was.
  */
-export function quiz(script: Script, linesDelivered: number): Array<{ index: number; right: Pick; options: Pick[] }> {
+export function quiz(script: Script, linesDelivered: number, focus: Tactic[] = []): Array<{ index: number; right: Pick; options: Pick[] }> {
   const firstUse = new Map<string, number>();
   script.lines.slice(0, linesDelivered).forEach(({ tactic }, i) => {
     // An introduction alone proves nothing either way.
     if (i > 0 && !firstUse.has(tactic ?? `honest ${i}`)) firstUse.set(tactic ?? `honest ${i}`, i);
   });
-  return [...firstUse.values()].slice(-3).map((index) => {
+  const again = (i: number) => Number(focus.includes(script.lines[i].tactic!));
+  const chosen = [...firstUse.values()].sort((a, b) => again(b) - again(a) || b - a).slice(0, 3).sort((a, b) => a - b);
+  return chosen.map((index) => {
     const right: Pick = script.lines[index].tactic ?? "none";
     const others = ALL.filter((t) => t !== right);
     const pair: Pick[] = [right === "none" ? others[(index + 3) % others.length] : right, others[index % others.length]];
@@ -42,9 +44,12 @@ export function quiz(script: Script, linesDelivered: number): Array<{ index: num
 }
 
 /** Up to 40 points for telling real from fake and naming the tricks. */
-export function grade(script: Script, linesDelivered: number, saidGenuine: boolean, picks: Pick[]) {
-  const asked = quiz(script, linesDelivered);
+export function grade(script: Script, linesDelivered: number, saidGenuine: boolean, picks: Pick[], focus: Tactic[] = []) {
+  const asked = quiz(script, linesDelivered, focus);
   const right = asked.filter((q, i) => q.right === picks[i]).length + Number(saidGenuine === script.genuine);
   const total = asked.length + 1;
-  return { right, total, points: Math.round((SPOTTING_MAX * right) / total) };
+  const wrong = asked.flatMap((q, i) => (q.right !== "none" && q.right !== picks[i] ? [q.right] : []));
+  // Anything still unasked from last time waits for a call that uses it.
+  const missed = [...new Set([...wrong, ...focus.filter((t) => !asked.some((q) => q.right === t))])];
+  return { right, total, missed, points: Math.round((SPOTTING_MAX * right) / total) };
 }

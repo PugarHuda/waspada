@@ -40,7 +40,10 @@ export const whisper = v.union(
   v.literal("hang_up"),
 );
 
-export const review = v.object({ saidGenuine: v.boolean(), right: v.number(), total: v.number(), points: v.number() });
+export const review = v.object({ saidGenuine: v.boolean(), right: v.number(), total: v.number(), points: v.number(),
+  // Tactics to ask about again on the next call.
+  missed: v.optional(v.array(tactic)),
+});
 
 export default defineSchema({
   rooms: defineTable({
@@ -55,6 +58,9 @@ export default defineSchema({
   calls: defineTable({
     roomId: v.id("rooms"),
     attempt: v.number(),
+    // The family takes turns, so each call remembers who answered it.
+    trainee: v.optional(v.string()),
+    focus: v.optional(v.array(tactic)),
     // A copy, so a story refreshed overnight can't change a call in progress.
     script,
     practiceCode: v.string(),
@@ -79,7 +85,11 @@ export default defineSchema({
     // Family whispers only.
     from: v.optional(v.string()),
     whisper: v.optional(whisper),
+    clip: v.optional(v.id("_storage")),
   }).index("by_call", ["callId"]),
+
+  // Spoken lines, shared by every screen and reused when a line comes up again.
+  clips: defineTable({ key: v.string(), storageId: v.id("_storage"), ms: v.number() }).index("by_key", ["key"]),
 
   alerts: defineTable({
     title: v.string(),

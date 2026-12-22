@@ -1,4 +1,4 @@
-// Microphone to AssemblyAI streaming speech-to-text, and the browser's own voice for the caller.
+// Microphone to AssemblyAI streaming speech-to-text, and playing the caller's voice.
 
 const SAMPLE_RATE = 16000;
 const WORKLET = `registerProcessor("pcm", class extends AudioWorkletProcessor {
@@ -55,7 +55,7 @@ export async function listen(
     const node = new AudioWorkletNode(audio, "pcm");
     node.port.onmessage = ({ data }) => {
       // Don't transcribe our own caller coming back through the speaker.
-      if (socket.readyState === WebSocket.OPEN && !speechSynthesis.speaking) socket.send(data as ArrayBuffer);
+      if (socket.readyState === WebSocket.OPEN && !busy) socket.send(data as ArrayBuffer);
     };
     audio.createMediaStreamSource(stream).connect(node);
   } catch (error) {
@@ -65,11 +65,78 @@ export async function listen(
   return { stop };
 }
 
-export function speak(text: string) {
-  const line = new SpeechSynthesisUtterance(text);
-  line.lang = "en-US";
-  line.rate = 1.02;
-  speechSynthesis.speak(line);
+type Line = { text: string; url: string | null };
+
+// One element for every line: iPhones only let it play once a tap has started it.
+const player = new Audio();
+let bell: AudioContext | undefined;
+let queue: Line[] = [];
+let busy = false;
+
+/** Call this from a tap or click, before any sound is due. */
+export function unlock() {
+  bell ??= new AudioContext();
+  void bell.resume();
+  if (busy) return;
+  player.src = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
+  player.play().catch(() => {});
 }
 
-export const hush = () => speechSynthesis.cancel();
+const playClip = (url: string) => new Promise<void>((resolve, reject) => {
+  player.onended = player.onpause = () => resolve();
+  player.onerror = () => reject(new Error("clip failed"));
+  player.src = url;
+  player.play().catch(reject);
+});
+
+/** The browser's own voice, for when there is no recording. */
+const readOut = (text: string) => new Promise<void>((resolve) => {
+  const line = new SpeechSynthesisUtterance(text);
+  line.lang = "en-US";
+  line.onend = line.onerror = () => resolve();
+  // Some browsers never report the end.
+  setTimeout(resolve, 3000 + text.length * 110);
+  speechSynthesis.speak(line);
+});
+
+/** Lines wait their turn, so two people never talk over each other. */
+export async function speak(line: Line, blocked: () => void) {
+  queue.push(line);
+  if (busy) return;
+  busy = true;
+  for (let next = queue.shift(); next; next = queue.shift()) {
+    const { text, url } = next;
+    try {
+      await (url ? playClip(url) : readOut(text));
+    } catch (e) {
+      if (e instanceof DOMException && e.name === "NotAllowedError") { queue = []; blocked(); }
+      else if (!(e instanceof DOMException && e.name === "AbortError")) await readOut(text);
+    }
+  }
+  busy = false;
+}
+
+export function hush() {
+  queue = [];
+  player.pause();
+  speechSynthesis.cancel();
+}
+
+/** Two short rings, and a buzz on phones that can. */
+export function ring() {
+  navigator.vibrate?.([350, 150, 350]);
+  if (bell?.state !== "running") return;
+  const volume = bell.createGain();
+  volume.gain.value = 0;
+  volume.connect(bell.destination);
+  for (const start of [0, 0.5]) {
+    volume.gain.setTargetAtTime(0.09, bell.currentTime + start, 0.01);
+    volume.gain.setTargetAtTime(0, bell.currentTime + start + 0.35, 0.03);
+  }
+  for (const pitch of [440, 480]) {
+    const tone = new OscillatorNode(bell, { frequency: pitch });
+    tone.connect(volume);
+    tone.start();
+    tone.stop(bell.currentTime + 1.1);
+  }
+}

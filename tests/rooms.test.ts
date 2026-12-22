@@ -84,7 +84,7 @@ test("the demo leaks unless someone stops it", async () => {
 });
 
 async function playDemo(t: ReturnType<typeof setup>, code: string, whisper?: "hang_up" | "no_code") {
-  for (let i = 0; i < 20; i++) {
+  for (let i = 0; i < 45; i++) {
     if (whisper && i === 3) await t.mutation(api.coach.send, { code, name: "Budi", whisper });
     vi.advanceTimersByTime(4900);
     await t.finishInProgressScheduledFunctions();
@@ -130,7 +130,7 @@ test("the answers stay hidden until the questions are answered, once, by the rig
   await t.mutation(api.coach.answer, { code, key, saidGenuine: true, picks: ["none"] });
   const after = (await t.query(api.rooms.view, { code, key }))!;
   expect(after.call).toMatchObject({ genuine: false, review: { right: 2, total: 2, points: 40 }, questions: null });
-  expect(after.history).toEqual([{ attempt: 1, score: 100 }]);
+  expect(after.history).toEqual([{ attempt: 1, name: "Sari", score: 100 }]);
 });
 
 test("a genuine caller turns up at least once in every four calls", async () => {
@@ -143,6 +143,40 @@ test("a genuine caller turns up at least once in every four calls", async () => 
   const genuine = await t.run(async (ctx) => (await ctx.db.query("calls").collect()).map((c) => c.script.genuine));
   expect(genuine[0]).toBe(false);
   for (let i = 0; i + 4 <= genuine.length; i++) expect(genuine.slice(i, i + 4)).toContain(true);
+});
+
+test("someone else can take the phone, but only between turns", async () => {
+  const t = setup();
+  const { code, key } = await liveRoom(t);
+  const take = () => t.mutation(api.coach.takeTurn, { code, name: "Budi" });
+  await expect(take()).rejects.toThrow();
+  await t.mutation(api.calls.hangUp, { code, key });
+  await expect(take()).rejects.toThrow();
+  await t.mutation(api.coach.answer, { code, key, saidGenuine: false, picks: [] });
+  const next = await take();
+  await expect(t.mutation(api.calls.start, { code, key })).rejects.toThrow();
+  await t.mutation(api.calls.start, { code, key: next });
+  const room = (await t.query(api.rooms.view, { code, key: next }))!;
+  expect(room).toMatchObject({ isTrainee: true, traineeName: "Budi", history: [{ name: "Sari", score: 100 }] });
+});
+
+test("a line is spoken once, then reused, and recordings are deleted after a day", async () => {
+  vi.stubEnv("ASSEMBLYAI_API_KEY", "test");
+  const tts = vi.fn(async () => new Response(new Uint8Array(16000)));
+  vi.stubGlobal("fetch", tts);
+  const t = setup();
+  for (let i = 0; i < 2; i++) {
+    const { code, key } = await liveRoom(t);
+    vi.advanceTimersByTime(10);
+    await t.finishInProgressScheduledFunctions();
+    expect((await t.query(api.rooms.view, { code, key }))!.call!.messages[0].audio).toBeTruthy();
+  }
+  expect(tts).toHaveBeenCalledTimes(1);
+  expect(await t.run((ctx) => ctx.db.query("clips").first())).toMatchObject({ ms: 2000 });
+  vi.advanceTimersByTime(25 * 60 * 60 * 1000);
+  await t.mutation(internal.speech.cleanUp, {});
+  expect(await t.run((ctx) => ctx.db.query("clips").collect())).toHaveLength(0);
+  vi.unstubAllGlobals();
 });
 
 test("old drills are deleted with everything said in them", async () => {
