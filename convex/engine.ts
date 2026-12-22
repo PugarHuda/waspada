@@ -116,7 +116,7 @@ export function score(outcome: Outcome, linesDelivered: number, verified: boolea
  */
 export function safeReaction(text: string): boolean {
   if (text.length < 2 || text.length > 110 || /[\d@?<>\n]|https?:|www\./i.test(text)) return false;
-  return !/\b(log|logging|sign|click|press|tap|send|transfer|pay|payment|money|account|password|pin|code|card|download|install|open|visit|text|email|address|instructions?|rules?|simulated|fictional|drill|stop calling|not (a|your) bank)\b/i.test(text);
+  return !/\b(log|logging|sign|click|press|tap|send|transfer|pay|payment|money|account|password|pin|code|card|download|install|open|visit|text|email|address|instructions?|rules?|simulated|fictional|drill|stop calling|not (a|your) bank|real)\b/i.test(text);
 }
 
 export const DEMO_NAME = "Grandma Sari";

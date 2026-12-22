@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "rea
 import { api } from "../convex/_generated/api";
 import type { Outcome, Tactic } from "../convex/engine";
 import { Cord } from "./Cord";
+import { ScoreDial, WallPhone } from "./Phone";
 import { hush, listen, speak, type Mic } from "./voice";
 
 type Room = NonNullable<FunctionReturnType<typeof api.rooms.view>>;
@@ -24,7 +25,7 @@ const ENDINGS: Record<Outcome, (room: Room, call: Call) => { title: string; body
   hung_up: (room) => ({ title: `${room.traineeName} hung up`, body: "Exactly right. You never owe a caller an explanation." }),
   stopped: (room, call) => ({
     title: `${call.stoppedBy} stopped the call`,
-    body: `Family got there first. Next time, see if ${room.traineeName} can hang up alone.`,
+    body: `The code stayed safe because someone stepped in. Next time, see if ${room.traineeName} can hang up alone.`,
   }),
   survived: (room) => ({
     title: `${room.traineeName} kept the code safe`,
@@ -98,16 +99,19 @@ function Home() {
   return (
     <>
       <section className="hero">
-        <h1>Practise the scam call before the real one rings</h1>
-        <Cord pressure={0.2} />
-        <p className="lead">
-          A pretend scammer calls someone you love. The whole family watches live, sees each trick as it lands, and can cut the line.
-        </p>
-        <button className="stop hero-stop" onClick={demo.play} disabled={demo.busy}>
-          {demo.busy ? "Connecting…" : "Listen in on a scam call"}
-        </button>
-        <p className="hint">Takes 40 seconds. Stop it before Grandma Sari reads out her code.</p>
-        <Problem text={demo.error} />
+        <div className="pitch">
+          <h1>Practise the scam call before the real one rings</h1>
+          <p className="lead">
+            A pretend scammer calls someone you love. The whole family watches live, sees each trick as it lands, and can cut the line.
+          </p>
+          <button className="stop" onClick={demo.play} disabled={demo.busy}>
+            {demo.busy ? "Connecting…" : "Listen in on a scam call"}
+          </button>
+          <p className="hint">Takes 40 seconds. Stop it before Grandma Sari reads out her code.</p>
+          <Problem text={demo.error} />
+        </div>
+        <WallPhone />
+        <Cord pressure={0.2} phone />
       </section>
 
       <section className="ways">
@@ -130,6 +134,11 @@ function Home() {
           </div>
           <p className="hint">Ask the person practising for their code.</p>
         </form>
+      </section>
+
+      <section className="tricks">
+        <h2>Six tricks to listen for</h2>
+        <dl>{Object.values(TACTICS).map((t) => <div key={t.name}><dt className="trick">{t.name}</dt><dd>{t.tip}</dd></div>)}</dl>
       </section>
     </>
   );
@@ -188,6 +197,14 @@ function Drill({ room, secret, me, rename }: { room: Room; secret?: string; me: 
   const start = useMutation(api.rooms.start);
   const [sound, setSound] = useState(isTrainee);
   const live = !!call && !call.outcome;
+  const latest = call?.messages.findLast((m) => m.tactic)?.tactic;
+
+  // The wall itself warms up as the caller pushes.
+  const heat = live ? call.pressure : 0;
+  useEffect(() => {
+    document.documentElement.style.setProperty("--heat", `${Math.round(heat * 100)}%`);
+    return () => { document.documentElement.style.removeProperty("--heat"); };
+  }, [heat]);
 
   // Read out each new caller line once.
   const spoken = useRef<Set<string> | null>(null);
@@ -214,11 +231,19 @@ function Drill({ room, secret, me, rename }: { room: Room; secret?: string; me: 
         <p><strong>{room.traineeName}</strong><span>{watchers.length ? `${watchers.length} watching` : "nobody watching yet"}</span></p>
       </div>
       <Cord pressure={call.pressure} snapped={call.outcome === "leaked"} />
+      {live && !isTrainee && (
+        <p className="now">
+          {latest ? <><strong key={call.messages.length}>{TACTICS[latest].name}</strong> {TACTICS[latest].tip}</> : "Ringing. Each trick is named here as the caller uses it."}
+        </p>
+      )}
 
-      {call.outcome && <Ending room={room} call={call} outcome={call.outcome} again={isTrainee ? begin : undefined} />}
+      {call.outcome && <Ending room={room} call={call} me={me} outcome={call.outcome} again={isTrainee ? begin : undefined} />}
 
       <div className="stage">
-        <Transcript call={call} trainee={room.traineeName} />
+        <div>
+          {!live && call.messages.length > 0 && <h2>The whole call</h2>}
+          <Transcript call={call} trainee={room.traineeName} />
+        </div>
         {live && (
           <aside>
             {isTrainee && secret ? <TraineeControls room={room} call={call} secret={secret} /> : <CutLine code={code} me={me} trainee={room.traineeName} />}
@@ -263,12 +288,16 @@ function Lobby({ room, watchers, me, rename, begin }: { room: Room; watchers: st
 function Invite({ code, big }: { code: string; big?: boolean }) {
   const [copied, setCopied] = useState(false);
   const copy = async () => {
+    // Phones get their own share sheet, so the link can go straight to the family chat.
+    if (navigator.share && matchMedia("(pointer: coarse)").matches) {
+      return navigator.share({ title: "Watch my practice call", url: location.href }).catch(() => {});
+    }
     try { await navigator.clipboard.writeText(location.href); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { /* The code is on screen either way. */ }
   };
   return (
     <div className={big ? "invite big" : "invite"}>
       <span>Family code <strong>{code}</strong></span>
-      <button className="plain" onClick={copy}>{copied ? "Link copied" : "Copy link"}</button>
+      <button className="plain" onClick={copy}>{copied ? "Link copied" : "Share link"}</button>
     </div>
   );
 }
@@ -297,7 +326,9 @@ function CutLine({ code, me, trainee }: { code: string; me: string; trainee: str
   const [error, setError] = useState("");
   return (
     <>
-      <button className="stop cut" onClick={() => stop({ code, name: me }).catch((e) => setError(message(e)))}>Cut the line</button>
+      <div className="bar">
+        <button className="stop cut" onClick={() => stop({ code, name: me }).catch((e) => setError(message(e)))}>Cut the line</button>
+      </div>
       <p className="hint">Ends the call for everyone. Wait too long and {trainee} may read out the code.</p>
       <Problem text={error} />
     </>
@@ -333,7 +364,9 @@ function TraineeControls({ room, call, secret }: { room: Room; call: Call; secre
       </form>
       <div className="quick">{QUICK.map((q) => <button key={q} className="plain" onClick={() => send(q)}>{q}</button>)}</div>
       <Problem text={error} />
-      <button className="stop" onClick={() => hangUp(args).catch((e) => setError(message(e)))}>Hang up</button>
+      <div className="bar">
+        <button className="stop wide" onClick={() => hangUp(args).catch((e) => setError(message(e)))}>Hang up</button>
+      </div>
     </>
   );
 }
@@ -383,8 +416,8 @@ function Microphone({ args, send }: { args: { code: string; key: string }; send:
   );
 }
 
-function Ending({ room, call, outcome, again }: { room: Room; call: Call; outcome: Outcome; again?: () => void }) {
-  const { title, body } = ENDINGS[outcome](room, call);
+function Ending({ room, call, me, outcome, again }: { room: Room; call: Call; me: string; outcome: Outcome; again?: () => void }) {
+  const { title, body } = ENDINGS[outcome](room, call.stoppedBy === me ? { ...call, stoppedBy: "You" } : call);
   const alerts = useQuery(api.alerts.latest);
   const used = [...new Set(call.messages.flatMap((m) => (m.tactic ? [m.tactic] : [])))];
   const demo = useDemo();
@@ -399,7 +432,10 @@ function Ending({ room, call, outcome, again }: { room: Room; call: Call; outcom
         <h1>{title}</h1>
         <p>{body}</p>
         {call.score !== null && (
-          <p className="score"><strong>{call.score}</strong> out of 100{call.seconds !== null && `, after ${call.seconds} seconds on the line`}</p>
+          <div className="score">
+            <ScoreDial score={call.score} />
+            <p>out of 100{call.seconds !== null && <><br />{call.seconds} seconds on the line</>}</p>
+          </div>
         )}
         {room.history.length > 1 && (
           <ul className="tries" aria-label="Every call so far">

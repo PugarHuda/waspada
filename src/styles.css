@@ -9,11 +9,12 @@
   color-scheme: light;
   font: 1.125rem/1.5 "Atkinson Hyperlegible", system-ui, sans-serif;
   color: var(--ink);
-  background: var(--wall);
+  background: color-mix(in oklab, var(--wall), #f7cabd var(--heat, 0%));
+  transition: background-color 900ms;
 }
 * { box-sizing: border-box; }
 body { margin: 0; }
-h1, h2, .brand, .stop, .score strong { font-family: "Bricolage Grotesque", system-ui, sans-serif; font-stretch: 82%; }
+h1, h2, .brand, .stop, .now strong, .score-number { font-family: "Bricolage Grotesque", system-ui, sans-serif; font-stretch: 82%; }
 h1 { font-size: clamp(2.3rem, 6.4vw, 4.6rem); line-height: 0.98; letter-spacing: -0.025em; font-weight: 800; margin: 0; text-wrap: balance; }
 h2 { font-size: 1.6rem; line-height: 1.1; font-weight: 700; margin: 0 0 0.8rem; }
 p { margin: 0; }
@@ -50,15 +51,40 @@ label { font-weight: 700; display: block; margin-bottom: 0.3rem; }
 .waiting { font-size: 1.35rem; padding: 4rem 0; }
 
 .cord { display: block; width: 100%; height: auto; overflow: visible; }
-.cord path { fill: none; stroke: var(--enamel); stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; transition: stroke 500ms; }
-.cord[data-tight="true"] path { stroke: var(--alarm); }
+.cord path { transition: stroke 500ms, fill 500ms; }
+.coil { fill: none; stroke: var(--enamel); stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
+.handset { fill: var(--enamel); }
+.cord[data-tight="true"] .coil { stroke: var(--alarm); }
+.cord[data-tight="true"] .caller-end { fill: var(--alarm); }
 
-.hero { padding: clamp(1.5rem, 5vw, 4rem) 0 3.5rem; }
-.hero h1 { max-width: 13em; }
-.hero .cord { margin: 1.2rem 0; }
-.hero-stop { margin-top: 1.6rem; }
-.hero .hint { margin-top: 1.1rem; }
+.phone { width: 100%; max-width: 19rem; height: auto; justify-self: end; margin-right: 1%; }
+.phone-body { fill: var(--enamel); }
+.phone-hook { fill: none; stroke: var(--ink); stroke-width: 12; stroke-linecap: round; }
+.phone-lip { fill: #084438; }
+.phone-card { fill: var(--signal); }
+.phone-label { font-weight: 700; font-size: 15px; fill: var(--ink); }
+.dial-plate { fill: var(--ink); }
+.dial-hub { fill: var(--signal); }
+.dial-stop { stroke: #cfd8d5; stroke-width: 7; stroke-linecap: round; }
+.hole circle { fill: var(--wall); }
+.hole text { font-weight: 700; font-size: 18px; fill: var(--ink); }
+.score-dial { width: 11rem; height: 11rem; flex: none; }
+.score-dial .hole circle { fill: #2b5049; }
+.score-dial .hole.lit circle { fill: var(--signal); }
+.score-dial .dial-hub { fill: var(--sheet); }
+.score-number { font-size: 50px; font-weight: 800; fill: var(--ink); }
+
+.hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 21rem); column-gap: clamp(1.5rem, 5vw, 5rem); align-items: center; padding: clamp(1rem, 3vw, 2.2rem) 0 2.5rem; }
+.pitch { display: grid; gap: 1.4rem; justify-items: start; }
+.pitch h1 { font-size: clamp(2.6rem, 6vw, 4.9rem); }
+.pitch .hint { margin: 0; }
+.hero .cord { grid-column: 1 / -1; margin-top: -1.4rem; }
 .ways { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); gap: 2.5rem clamp(2rem, 6vw, 6rem); padding-top: 2.5rem; border-top: 3px solid var(--enamel); }
+
+.tricks { margin-top: 4rem; background: var(--enamel); color: #fff; padding: clamp(1.4rem, 4vw, 3rem); border-radius: 2.2rem; }
+.tricks dl { grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: 1.6rem 2.5rem; }
+.tricks h2 { margin-bottom: 1.4rem; }
+.trick { color: var(--ink); }
 
 .prose, .lobby { max-width: 44rem; padding-top: 2rem; display: grid; gap: 1.4rem; justify-items: start; }
 .prose ol, .lobby ol { margin: 0; padding-left: 1.3em; display: grid; gap: 0.6rem; }
@@ -76,14 +102,17 @@ label { font-weight: 700; display: block; margin-bottom: 0.3rem; }
 .line p:last-child { text-align: right; }
 .line strong { font-size: 1.35rem; line-height: 1.2; }
 .line span { color: var(--quiet); font-size: 1rem; }
-.stage { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 23rem); gap: 2rem clamp(1.5rem, 4vw, 4rem); align-items: start; margin-top: 1rem; }
+.now { background: var(--signal); border-radius: 0.9rem; padding: 0.7rem 1.1rem; min-height: 3.4rem; display: flex; align-items: center; flex-wrap: wrap; gap: 0 0.9rem; }
+.now strong { font-size: 1.5rem; line-height: 1.2; font-weight: 800; animation: land 420ms cubic-bezier(0.2, 1.6, 0.4, 1); }
+@keyframes land { from { transform: scale(1.35); } }
+.stage { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 23rem); gap: 2rem clamp(1.5rem, 4vw, 4rem); align-items: start; margin-top: 1.4rem; }
 .drill[data-live="false"] .stage { grid-template-columns: minmax(0, 46rem); margin-top: 3rem; }
 aside { display: grid; gap: 1.1rem; position: sticky; top: 1rem; }
 .check { display: flex; align-items: center; gap: 0.6rem; font-weight: 400; margin: 0; min-height: 2.75rem; }
 .check input { width: 1.4rem; height: 1.4rem; accent-color: var(--enamel); }
 
 .talk { list-style: none; margin: 0; padding: 0 0.2rem; display: grid; gap: 1.1rem; }
-.drill[data-live="true"] .talk { max-height: 60vh; overflow-y: auto; }
+.drill[data-live="true"] .talk { max-height: max(17rem, calc(100vh - 25rem)); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--quiet) transparent; }
 .talk li { max-width: 34rem; display: grid; gap: 0.25rem; justify-items: start; }
 .talk .trainee { justify-self: end; justify-items: end; }
 .who { font-size: 1rem; color: var(--quiet); }
@@ -93,7 +122,7 @@ aside { display: grid; gap: 1.1rem; position: sticky; top: 1rem; }
 .trick { background: var(--signal); font-weight: 700; padding: 0.1rem 0.7rem; border-radius: 0.3rem; width: fit-content; }
 .talk .trick { margin: -0.55rem 0 0 0.9rem; }
 
-.cut { width: 100%; aspect-ratio: 1.5; font-size: 2.6rem; line-height: 1; border-radius: 2rem; box-shadow: 0 12px 0 #7f0f23; }
+.cut { width: 100%; aspect-ratio: 1.9; font-size: 2.6rem; line-height: 1; border-radius: 2rem; box-shadow: 0 12px 0 #7f0f23; }
 .cut:active { transform: translateY(10px); box-shadow: 0 2px 0 #7f0f23; }
 .sms { background: var(--ink); color: #fff; padding: 0.9rem 1.1rem; border-radius: 1rem; }
 .sms span { color: #a9cdc2; font-size: 1rem; }
@@ -105,7 +134,7 @@ aside { display: grid; gap: 1.1rem; position: sticky; top: 1rem; }
 .verdict { display: grid; gap: 1.1rem; justify-items: start; align-content: start; }
 .verdict h1 { font-size: clamp(2.2rem, 5vw, 3.8rem); }
 .ending[data-outcome="leaked"] h1 { color: var(--alarm); }
-.score strong { font-size: 3.4rem; line-height: 1; font-weight: 800; }
+.score { display: flex; align-items: center; gap: 1.2rem; }
 .tries { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 0.3rem 1.4rem; }
 dl { margin: 0; display: grid; gap: 0.9rem; }
 dd { margin: 0.25rem 0 0; }
@@ -114,9 +143,21 @@ dd { margin: 0.25rem 0 0; }
 
 @media (max-width: 52rem) {
   .stage { grid-template-columns: minmax(0, 1fr); }
-  .drill[data-live="true"] .talk { max-height: 42vh; }
+  .drill[data-live="true"] .talk { max-height: 38vh; }
+  body:has(.drill[data-live="true"]) .top { display: none; }
+  .talk p { font-size: 1.1rem; }
+  .stage { gap: 1.2rem; margin-top: 0.9rem; }
+  .quick { flex-wrap: nowrap; overflow-x: auto; margin: 0 -1rem; padding: 0.2rem 1rem; scrollbar-width: none; }
+  .quick button { flex: none; }
   aside { position: static; }
-  .cut { aspect-ratio: auto; padding: 1.6rem; }
-  .cord path { stroke-width: 9; }
+  .coil { stroke-width: 9; }
+  .hero { grid-template-columns: minmax(0, 1fr); }
+  .phone { max-width: 9.5rem; margin-top: 1rem; }
+  .hero .cord { margin-top: -0.6rem; }
+  .now { min-height: 5.6rem; align-content: center; }
+  /* The way out stays under the thumb, however long the page gets. */
+  .drill[data-live="true"] { padding-bottom: 5rem; }
+  .bar { position: fixed; inset: auto 0 0; z-index: 2; padding: 0.7rem 1rem 1.3rem; background: color-mix(in oklab, var(--wall), #f7cabd var(--heat, 0%)); }
+  .cut { aspect-ratio: auto; font-size: 1.9rem; padding: 1.1rem; box-shadow: 0 7px 0 #7f0f23; }
 }
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

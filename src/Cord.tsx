@@ -16,8 +16,10 @@ function coil(from: number, to: number, tension: number, droop: number) {
   return d;
 }
 
+const HANDSET = "M-52 -10 Q0 -40 52 -10 L58 14 Q60 24 50 24 H30 Q22 24 21 15 L20 6 Q0 -4 -20 6 L-21 15 Q-22 24 -30 24 H-50 Q-60 24 -58 14 Z";
+
 /** The phone cord. It pulls straight as the caller pushes, and snaps if the code gets out. */
-export function Cord({ pressure, snapped = false }: { pressure: number; snapped?: boolean }) {
+export function Cord({ pressure, snapped = false, phone = false }: { pressure: number; snapped?: boolean; phone?: boolean }) {
   const left = useRef<SVGPathElement>(null);
   const right = useRef<SVGPathElement>(null);
   const shown = useRef(pressure);
@@ -47,9 +49,13 @@ export function Cord({ pressure, snapped = false }: { pressure: number; snapped?
 
   const label = snapped ? "The cord has snapped: the code got out." : `Pressure from the caller: ${Math.round(pressure * 100)}%`;
   return (
-    <svg className="cord" viewBox={`-30 0 ${W + 60} 130`} role="img" aria-label={label} data-tight={pressure > 0.6 || snapped}>
-      <path ref={left} />
-      <path ref={right} />
+    <svg className="cord" viewBox={`-90 -34 ${W + 180} 164`} role="img" aria-label={label} data-tight={pressure > 0.6 || snapped}>
+      <path ref={left} className="coil" />
+      <path ref={right} className="coil" />
+      <path className="handset caller-end" d={HANDSET} transform="translate(-30 26) rotate(-68)" />
+      {phone
+        ? <path className="coil" d={`M${W + 19} 44 C${W + 24} 0 ${W - 45} 20 ${W - 45} -22`} />
+        : <path className="handset" d={HANDSET} transform={`translate(${W + 32} 26) rotate(68)`} />}
     </svg>
   );
 }

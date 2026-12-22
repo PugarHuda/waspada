@@ -13,7 +13,7 @@
 - **Auth:** none
 - **AI models:** qwen3.5-4b-32k-fast (AssemblyAI LLM Gateway), assemblyai-stt-3-7-realtime-agent
 - **Started:** 2026-12-22T05:17:10Z
-- **Last updated:** 2026-12-22T05:38:16Z
+- **Last updated:** 2026-12-22T05:47:17Z
 
 ## Partner evidence
 
@@ -43,3 +43,11 @@ warnings, and stopping the call in one browser ended it in another.
 Deployed to Convex static hosting. On the live site, Chrome with a recording as
 its microphone ran a spoken drill end to end, and numbers other than the
 practice code were masked in the transcript.
+
+### 2026-12-22 - interface pass
+The home page now shows a rotary wall phone, off the hook, and its cord runs on
+into the live call. While a call is live the family sees the current trick named
+with a one-line answer to it, and the page warms in colour as the caller pushes.
+Scores are read off the rotary dial. On phones, "Cut the line" and "Hang up"
+stay under the thumb, and the family link opens the phone's own share sheet
+(`src/Phone.tsx`, `src/Cord.tsx`, `src/App.tsx`, `src/styles.css`).

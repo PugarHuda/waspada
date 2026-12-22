@@ -43,7 +43,7 @@ test("hanging up early always beats everything else", () => {
 });
 
 test("AI reactions that instruct, ask or carry numbers are refused", () => {
-  for (const bad of ["", "Go to https://x.co", "Call 555 010 2222", "Simply try logging into your account.", "Are you alone?", "I am not a bank.", "a".repeat(200)]) {
+  for (const bad of ["", "Go to https://x.co", "Call 555 010 2222", "Simply try logging into your account.", "Are you alone?", "I am not a bank.", "This is not a real bank.", "a".repeat(200)]) {
     expect(safeReaction(bad)).toBe(false);
   }
   expect(safeReaction("Enjoy your cooking, I'll make it quick for you.")).toBe(true);
