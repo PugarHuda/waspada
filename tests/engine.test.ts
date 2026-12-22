@@ -1,8 +1,10 @@
 import { describe, expect, test } from "vitest";
 import { parseAlerts } from "../convex/alerts";
-import { callerLine, hear, intentOf, safeLine, safeReaction } from "../convex/engine";
-import { SCRIPTS } from "../convex/scenarios";
-import { decision, grade, quiz } from "../convex/scoring";
+import { callerLine, hear, intentOf, safeLine, safeReaction } from "../drill/engine";
+import { coaching } from "../drill/coaching";
+import { HALVES, mark } from "../drill/excerpts";
+import { NAMES, SCRIPTS, recast, storyId } from "../drill/scenarios";
+import { decision, grade, quiz } from "../drill/scoring";
 
 const CODE = "482913";
 
@@ -109,4 +111,33 @@ test("alerts keep only FTC alert links about scams", () => {
   expect(parseAlerts(md)).toEqual([
     { title: "Did you get a call about a fake bank charge?", url: "https://consumer.ftc.gov/consumer-alerts/2026/12/did-you-get-call" },
   ]);
+});
+
+test("a story can be told by anyone, and is still recognised as the same story", () => {
+  for (const script of Object.values(SCRIPTS)) {
+    expect(NAMES).toContain(script.caller);
+    const other = recast(script, "Zed");
+    expect(other.lines.some((l) => l.text.includes(script.caller))).toBe(false);
+    expect(storyId(other)).toBe(storyId(script));
+    if (!script.genuine) expect(script.lines.filter((l) => l.tactic === "secret").length).toBeGreaterThan(0);
+  }
+});
+
+test("coaching rewards the right whisper at the right time", () => {
+  const push = (tactic: "authority" | "fear" | "secret") => ({ role: "caller" as const, tactic });
+  const say = (whisper: "breathe" | "no_code" | "ask_branch" | "hang_up", from = "Budi") => ({ role: "family" as const, whisper, from });
+  expect(coaching([push("fear"), push("secret")], false, "leaked")).toBeNull();
+  const good = coaching([push("authority"), push("fear"), say("breathe"), push("secret"), say("no_code")], false, "survived")!;
+  expect(good).toMatchObject({ points: 100, met: 2, pushes: 2, unanswered: [] });
+  const late = coaching([push("fear"), push("secret"), say("ask_branch"), say("no_code", "Ani")], false, "stopped")!;
+  expect(late).toMatchObject({ points: 50, met: 1, unanswered: ["fear"] });
+  expect(late.people).toEqual([{ name: "Budi", whispers: 1, helpful: 0 }, { name: "Ani", whispers: 1, helpful: 1 }]);
+  expect(coaching([{ role: "caller" }, say("hang_up")], true, "stopped")!.points).toBe(0);
+});
+
+test("both halves of the test are balanced, and always answering scam earns half", () => {
+  for (const half of Object.values(HALVES)) {
+    expect(mark(half, half.map((e) => e.scam))).toEqual({ scams: 3, genuine: 3 });
+    expect(mark(half, half.map(() => true))).toEqual({ scams: 3, genuine: 0 });
+  }
 });

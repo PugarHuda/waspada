@@ -13,14 +13,14 @@
 - **Auth:** none
 - **AI models:** qwen3.5-4b-32k-fast (AssemblyAI LLM Gateway), assemblyai-stt-3-7-realtime-agent, assemblyai-tts-1-1
 - **Started:** 2026-12-22T05:17:10Z
-- **Last updated:** 2026-12-22T10:33:08Z
+- **Last updated:** 2026-12-22T10:49:47Z
 
 ## Partner evidence
 
 - **Convex:** live call state, family whispers, scheduled caller turns, presence, rate limits per family, daily cleanup (`convex/schema.ts`, `convex/calls.ts`, `convex/coach.ts`, `convex/model.ts`, `convex/rooms.ts`, `convex/crons.ts`, `convex/convex.config.ts`)
 - **Firecrawl:** reads the FTC phone-scam page daily, then each new warning in full to write a drill from (`convex/alerts.ts`, `convex/stories.ts`)
 - **Mastra:** one agent writes a drill from an FTC warning, another adds a live reaction to the caller's written line (`convex/stories.ts`, `convex/caller.ts`)
-- **AssemblyAI:** text-to-speech for the caller's voice, streaming speech-to-text for spoken replies, and the LLM Gateway behind both Mastra agents (`convex/speech.ts`, `convex/voice.ts`, `src/voice.ts`, `convex/caller.ts`)
+- **AssemblyAI:** text-to-speech for the caller's voice, streaming speech-to-text for spoken replies, and the LLM Gateway behind both Mastra agents (`convex/speech.ts`, `src/voice.ts`, `convex/caller.ts`)
 
 ## Log
 
@@ -87,3 +87,22 @@ watcher, because the room updated before their new key was saved
 A trick someone misses is asked about again on their next call. The end screen
 can share the score and add monthly reminders to a calendar, and the phone now
 rings (`convex/scoring.ts`, `src/NextSteps.tsx`).
+
+### 2026-12-22 - harder to guess, easier to help
+One visitor played the demo without whispering once, and the code got out. Now
+the demo lights up a good whisper after each trick, and if nobody helps, the end
+screen offers another go (`src/Controls.tsx`, `src/Ending.tsx`).
+
+Two callers were always honest, so their names gave the answer away. Names are
+now dealt at random, scammers and honest callers share companies, and there are
+six honest calls, some with urgent news. Scams can also want a transfer or
+control of the screen (`drill/scams.ts`, `drill/honest.ts`, `convex/calls.ts`).
+
+The family gets a coaching score for the right whisper at the right time
+(`drill/coaching.ts`). A new test measures people before and after practising,
+and shows no averages until five have finished (`convex/study.ts`,
+`src/Study.tsx`).
+
+Browser runs found two faults: hanging up before the caller spoke scored 100, and
+on phones the highlighted whisper sat behind the red button. Both are fixed. The
+drill's rules moved to `drill/`, shared by the server and the page.

@@ -3,9 +3,9 @@
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
-import { internalMutation, internalQuery, mutation, type MutationCtx } from "./_generated/server";
+import { internalMutation, mutation, type MutationCtx } from "./_generated/server";
 import { DEMO_NAME } from "./demo";
-import { callerLine, hear, intentOf } from "./engine";
+import { callerLine, hear, intentOf } from "../drill/engine";
 import { limits } from "./limits";
 import { endCall, liveCall, recentMessages, requireTrainee, startCall } from "./model";
 import { voiceLine } from "./speech";
@@ -71,6 +71,20 @@ export const hangUp = mutation({
   },
 });
 
+/** The other way to lose: pressing send, or letting the caller in. */
+export const giveIn = mutation({
+  args: asTrainee,
+  returns: v.null(),
+  handler: async (ctx, { code, key }) => {
+    const call = await liveCall(ctx, await requireTrainee(ctx, code, key));
+    if (!call || !call.trap || call.trap === "code") return null;
+    const text = call.trap === "transfer" ? "I've pressed send." : "I've pressed allow.";
+    await ctx.db.insert("messages", { callId: call._id, role: "trainee", text });
+    await endCall(ctx, call, "leaked");
+    return null;
+  },
+});
+
 export const deliver = internalMutation({
   args: { callId: v.id("calls"), index: v.number(), reaction: v.optional(v.string()) },
   returns: v.null(),
@@ -100,15 +114,5 @@ export const expire = internalMutation({
     const call = await ctx.db.get(callId);
     if (call && !call.outcome) await endCall(ctx, call, "timeout");
     return null;
-  },
-});
-
-export const forCaller = internalQuery({
-  args: { callId: v.id("calls") },
-  returns: v.union(v.null(), v.object({ name: v.string(), org: v.string(), said: v.string() })),
-  handler: async (ctx, { callId }) => {
-    const call = await ctx.db.get(callId);
-    const said = (await recentMessages(ctx, callId, 20)).find((m) => m.role === "trainee")?.text;
-    return call && !call.outcome && said ? { name: call.script.caller, org: call.script.org, said } : null;
   },
 });

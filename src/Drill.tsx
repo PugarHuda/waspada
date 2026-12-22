@@ -41,7 +41,7 @@ function Drill({ room, secret, me, rename, took }: {
 }) {
   const { call, isTrainee, code } = room;
   const [visit] = useState(() => crypto.randomUUID().slice(0, 8));
-  const present = usePresence(api.presence, code, `${isTrainee ? "trainee" : "family"}|${visit}|${isTrainee ? room.traineeName : me}`) ?? [];
+  const present = usePresence(api.rooms, code, `${isTrainee ? "trainee" : "family"}|${visit}|${isTrainee ? room.traineeName : me}`) ?? [];
   const watchers = present.filter((p) => p.online && p.userId.startsWith("family|")).map((p) => p.userId.split("|")[2]);
   const start = useMutation(api.calls.start);
   const [sound, setSound] = useState(isTrainee || room.isDemo);
@@ -64,7 +64,7 @@ function Drill({ room, secret, me, rename, took }: {
 
   if (!call) return <Lobby room={room} watchers={watchers} me={me} rename={rename} begin={begin} />;
   return (
-    <div className="drill" data-live={live}>
+    <div className="drill" data-live={live} data-watching={!isTrainee}>
       <div className="line">
         <p><strong>{call.caller}</strong><span>claims to be from {call.org}</span></p>
         <p><strong>{room.traineeName}</strong><span>{watchers.length ? `${watchers.length} watching` : "nobody watching yet"}</span></p>
@@ -73,8 +73,8 @@ function Drill({ room, secret, me, rename, took }: {
       {live && !isTrainee && (
         <p className="now" data-calm={!!latest && !latest.tactic}>
           {!latest ? "Ringing. Each trick is named here as the caller uses it."
-            : latest.tactic ? <><strong key={latest.id}>{TACTICS[latest.tactic].name}</strong> {TACTICS[latest.tactic].tip}</>
-            : <><strong key={latest.id}>No trick there</strong> This caller may be honest. Let {room.traineeName} listen.</>}
+            : latest.tactic ? <><strong key={latest.id}>{TACTICS[latest.tactic].name}</strong> <span>{TACTICS[latest.tactic].tip}</span></>
+            : <><strong key={latest.id}>No trick there</strong> <span>Nothing risky so far. Keep listening for what they ask for.</span></>}
         </p>
       )}
 
@@ -87,7 +87,7 @@ function Drill({ room, secret, me, rename, took }: {
         </div>
         {live && (
           <aside>
-            {isTrainee && secret ? <TraineeControls room={room} call={call} secret={secret} /> : <Coach call={call} code={code} me={me} trainee={room.traineeName} />}
+            {isTrainee && secret ? <TraineeControls room={room} call={call} secret={secret} /> : <Coach call={call} code={code} me={me} trainee={room.traineeName} guide={room.isDemo} />}
             <label className="check">
               <input type="checkbox" checked={sound} onChange={(e) => { unlock(); setSound(e.target.checked); }} />
               Hear the call, in AI voices
@@ -108,7 +108,7 @@ function Lobby({ room, watchers, me, rename, begin }: { room: Room; watchers: st
         <>
           <ol>
             <li>Send the family code to anyone who should watch.</li>
-            <li>Someone will call. They may want the made-up code on your screen, or they may be honest. You decide.</li>
+            <li>Someone will call. They may be after the made-up code or money on your screen, or they may be honest. You decide.</li>
             <li>Your family can whisper to you. Hang up whenever you like.</li>
           </ol>
           <Invite code={room.code} big />

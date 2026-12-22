@@ -179,6 +179,48 @@ test("a line is spoken once, then reused, and recordings are deleted after a day
   vi.unstubAllGlobals();
 });
 
+test("pressing send loses the call, but only when money is what they're after", async () => {
+  const t = setup();
+  const { code, key } = await liveRoom(t);
+  await t.mutation(api.calls.giveIn, { code, key });
+  expect((await t.query(api.rooms.view, { code }))!.call!.outcome).toBeNull();
+  await t.run(async (ctx) => { for (const c of await ctx.db.query("calls").collect()) await ctx.db.patch(c._id, { trap: "transfer" }); });
+  await expect(t.mutation(api.calls.giveIn, { code, key: "someone else" })).rejects.toThrow();
+  await t.mutation(api.calls.giveIn, { code, key });
+  expect((await t.query(api.rooms.view, { code }))!.call).toMatchObject({ outcome: "leaked", decision: 6, trap: "transfer" });
+});
+
+test("the test needs two drills between its halves, and hides averages from too few people", async () => {
+  const t = setup();
+  const key = await t.mutation(api.study.begin, {});
+  const saidScam = Array<boolean>(6).fill(true);
+  const first = (await t.query(api.study.progress, { key }))!.calls!;
+  await t.mutation(api.study.submit, { key, saidScam });
+  expect(await t.query(api.study.progress, { key })).toMatchObject({ calls: null, before: null });
+  await expect(t.mutation(api.study.submit, { key, saidScam })).rejects.toThrow();
+  const { code, traineeKey } = await t.mutation(api.study.practise, { key, name: "Sari" });
+  for (let i = 0; i < 2; i++) {
+    await t.mutation(api.calls.start, { code, key: traineeKey });
+    vi.advanceTimersByTime(1300);
+    await t.finishInProgressScheduledFunctions();
+    await t.mutation(api.calls.hangUp, { code, key: traineeKey });
+    await t.mutation(api.coach.answer, { code, key: traineeKey, saidGenuine: false, picks: [] });
+  }
+  const second = (await t.query(api.study.progress, { key }))!.calls!;
+  expect(second.some((c) => first.includes(c))).toBe(false);
+  await t.mutation(api.study.submit, { key, saidScam });
+  expect(await t.query(api.study.progress, { key })).toMatchObject({ before: { scams: 3, genuine: 0 }, after: { scams: 3, genuine: 0 } });
+  expect(await t.query(api.study.results, {})).toEqual({ people: 1, needed: 5, before: null, after: null });
+});
+
+test("hanging up before the caller speaks scores nothing", async () => {
+  const t = setup();
+  const { code, traineeKey: key } = await t.mutation(api.rooms.create, { name: "Sari" });
+  await t.mutation(api.calls.start, { code, key });
+  await t.mutation(api.calls.hangUp, { code, key });
+  expect((await t.query(api.rooms.view, { code, key }))!.call).toMatchObject({ outcome: "timeout", decision: null, questions: null });
+});
+
 test("old drills are deleted with everything said in them", async () => {
   const t = setup();
   const { code, key } = await liveRoom(t);

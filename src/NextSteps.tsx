@@ -52,8 +52,10 @@ export function NextSteps({ room, score }: { room: Room; score: number | null })
     setTimeout(() => URL.revokeObjectURL(link.href), 1000);
     setNote("Open the downloaded file to add six monthly reminders.");
   };
+  const testing = sessionStorage.getItem("waspada:test-room") === room.code;
   return (
     <div className="next">
+      {testing && <p><a href="#/test">Back to the test</a> once you’ve taken two practice calls.</p>}
       <p><strong>Before you go:</strong> agree on a family word. If a relative calls in trouble, ask for it. Say it out loud, don’t type it here.</p>
       <div className="row">
         {score !== null && !room.isDemo && <button className="plain" onClick={share}>Share the result</button>}

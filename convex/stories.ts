@@ -6,8 +6,8 @@ import { internal } from "./_generated/api";
 import { internalAction } from "./_generated/server";
 import { scrape } from "./alerts";
 import { model } from "./caller";
-import { safeLine } from "./engine";
-import type { Line, Tactic } from "./scenarios";
+import { safeLine } from "../drill/engine";
+import type { Line, Tactic } from "../drill/scenarios";
 
 const writer = new Agent({
   id: "story-writer",

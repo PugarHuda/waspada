@@ -3,10 +3,10 @@ import { ConvexError } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
-import { CALL_LIMIT_MS, type Outcome } from "./engine";
+import { CALL_LIMIT_MS, type Outcome } from "../drill/engine";
 import { limits } from "./limits";
-import { SCRIPTS, type Script } from "./scenarios";
-import { decision } from "./scoring";
+import { NAMES, SCRIPTS, recast, storyId, type Script, type Trap } from "../drill/scenarios";
+import { decision } from "../drill/scoring";
 
 const LETTERS = "ABCDEFGHJKMNPQRSTUVWXYZ";
 
@@ -51,21 +51,24 @@ async function pickScript(ctx: MutationCtx, heard: Script[]): Promise<Script> {
   const stories = (await ctx.db.query("stories").order("desc").take(8)).map((s) => s.script);
   const wantGenuine = randomInt(3) === 0 || (heard.length >= 3 && heard.slice(0, 3).every((s) => !s.genuine));
   const pool = [...Object.values(SCRIPTS), ...stories].filter((s) => s.genuine === wantGenuine);
-  const last = heard[0].lines[0].text;
-  const fresh = pool.filter((s) => !heard.some((h) => h.lines[0].text === s.lines[0].text));
-  const options = fresh.length ? fresh : pool.filter((s) => s.lines[0].text !== last);
-  return options[randomInt(options.length)];
+  const known = heard.map(storyId);
+  const fresh = pool.filter((s) => !known.includes(storyId(s)));
+  const options = fresh.length ? fresh : pool.filter((s) => storyId(s) !== known[0]);
+  return recast(options[randomInt(options.length)], NAMES[randomInt(NAMES.length)]);
 }
 
 export async function startCall(ctx: MutationCtx, room: Doc<"rooms">) {
   const before = await ctx.db.query("calls").withIndex("by_room", (q) => q.eq("roomId", room._id)).order("desc").take(20);
+  const script = await pickScript(ctx, before.map((c) => c.script));
+  const traps: Trap[] = ["code", "transfer", "remote"];
   const callId = await ctx.db.insert("calls", {
     roomId: room._id,
     attempt: (before[0]?.attempt ?? 0) + 1,
     trainee: room.traineeName,
     // What they missed last time comes up again in the questions.
     focus: before.find((c) => c.trainee === room.traineeName)?.review?.missed,
-    script: await pickScript(ctx, before.map((c) => c.script)),
+    script,
+    trap: script.genuine ? traps[randomInt(3)] : (script.trap ?? "code"),
     practiceCode: String(100000 + randomInt(900000)),
     heard: "",
     linesDelivered: 0,
@@ -78,7 +81,9 @@ export async function startCall(ctx: MutationCtx, room: Doc<"rooms">) {
   await ctx.scheduler.runAfter(CALL_LIMIT_MS, internal.calls.expire, { callId });
 }
 
-export async function endCall(ctx: MutationCtx, call: Doc<"calls">, how: Outcome, stoppedBy?: string) {
+export async function endCall(ctx: MutationCtx, call: Doc<"calls">, ending: Outcome, stoppedBy?: string) {
+  // Hanging up before a word is said shows nothing, so it earns nothing.
+  const how = call.linesDelivered === 0 ? "timeout" : ending;
   await ctx.db.patch(call._id, {
     outcome: how,
     decision: decision(how, call.script, call.linesDelivered, call.verified),

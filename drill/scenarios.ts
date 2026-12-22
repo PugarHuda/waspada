@@ -1,0 +1,32 @@
+import { HONEST } from "./honest";
+import { SCAMS } from "./scams";
+
+export type Tactic = "authority" | "fear" | "urgency" | "isolation" | "secret" | "comfort";
+/** What the caller is after. Each one has its own way of losing. */
+export type Trap = "code" | "transfer" | "remote";
+/** A line with no tactic is honest: only genuine callers have those. */
+export type Line = { tactic?: Tactic; text: string };
+export type Script = {
+  caller: string;
+  org: string;
+  genuine: boolean;
+  trap?: Trap;
+  lines: Line[];
+  /** The real warning a story was written from. */
+  source?: { title: string; url: string };
+};
+
+// Every organisation is fictional, and scammers and honest callers share them.
+export const SCRIPTS: Record<string, Script> = { ...SCAMS, ...HONEST };
+
+export const NAMES = ["Daniel", "Maya", "Rina", "Arif", "Victor", "Helen", "Marcus", "Diane"];
+
+/** Gives a script another caller, so nobody learns that one name is always honest. */
+export const recast = (script: Script, name: string): Script => ({
+  ...script,
+  caller: name,
+  lines: script.lines.map((l) => ({ ...l, text: l.text.replaceAll(script.caller, name) })),
+});
+
+/** The same story keeps the same id whoever is calling. */
+export const storyId = (s: Script) => s.lines.map((l) => l.text.replaceAll(s.caller, "")).join("|");

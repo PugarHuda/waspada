@@ -3,7 +3,7 @@ import { ConvexError } from "convex/values";
 import type { FunctionReturnType } from "convex/server";
 import { useState } from "react";
 import { api } from "../convex/_generated/api";
-import type { Tactic } from "../convex/scenarios";
+import type { Tactic } from "../drill/scenarios";
 import { unlock } from "./voice";
 
 export type Room = NonNullable<FunctionReturnType<typeof api.rooms.view>>;
@@ -14,7 +14,7 @@ export const TACTICS: Record<Tactic, { name: string; tip: string }> = {
   fear: { name: "Scares you", tip: "Fear makes us act before we think. A pause costs nothing." },
   urgency: { name: "Rushes you", tip: "A real bank will still be there in ten minutes." },
   isolation: { name: "Cuts you off from family", tip: "Nobody honest asks you to keep a call secret." },
-  secret: { name: "Asks for a secret", tip: "No bank, courier or police officer needs your code." },
+  secret: { name: "Asks for something risky", tip: "A code, a transfer, your screen: nobody honest rings you up to ask for these." },
   comfort: { name: "Plays nice", tip: "Kindness lowers your guard. It isn't proof." },
 };
 

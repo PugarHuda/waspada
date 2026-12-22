@@ -1,9 +1,11 @@
-// What each screen may see of a call. The person on the phone sees less than the family does.
+// What each side may see of a call. The person on the phone sees less than the family does.
 import { v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
-import type { QueryCtx } from "./_generated/server";
-import { outcome, pick, review, source, tactic } from "./schema";
-import { pressure, quiz } from "./scoring";
+import { internalQuery, type QueryCtx } from "./_generated/server";
+import { recentMessages } from "./model";
+import { coaching } from "../drill/coaching";
+import { outcome, pick, review, source, tactic, trap } from "./schema";
+import { pressure, quiz } from "../drill/scoring";
 
 export const callView = v.object({
   id: v.id("calls"),
@@ -12,6 +14,7 @@ export const callView = v.object({
   org: v.string(),
   pressure: v.number(),
   callerBusy: v.boolean(),
+  trap,
   practiceCode: v.union(v.string(), v.null()),
   outcome: v.union(outcome, v.null()),
   decision: v.union(v.number(), v.null()),
@@ -21,6 +24,13 @@ export const callView = v.object({
   // Withheld until the questions are answered.
   genuine: v.union(v.boolean(), v.null()),
   source: v.union(source, v.null()),
+  coaching: v.union(
+    v.null(),
+    v.object({
+      points: v.number(), met: v.number(), pushes: v.number(), unanswered: v.array(tactic),
+      people: v.array(v.object({ name: v.string(), whispers: v.number(), helpful: v.number() })),
+    }),
+  ),
   questions: v.union(v.array(v.object({ line: v.string(), options: v.array(pick) })), v.null()),
   messages: v.array(
     v.object({
@@ -48,6 +58,7 @@ export async function showCall(ctx: QueryCtx, call: Doc<"calls">, messages: Doc<
     // The person on the phone must not learn from the cord that a caller is honest.
     pressure: script.genuine && !isTrainee ? 0.05 : pressure(call.linesDelivered),
     callerBusy: call.callerBusy,
+    trap: call.trap ?? "code",
     practiceCode: isTrainee && !how ? call.practiceCode : null,
     outcome: how ?? null,
     decision: call.decision ?? null,
@@ -56,6 +67,7 @@ export async function showCall(ctx: QueryCtx, call: Doc<"calls">, messages: Doc<
     seconds: call.endedAt ? Math.round((call.endedAt - call.startedAt) / 1000) : null,
     genuine: revealed ? script.genuine : null,
     source: revealed ? (script.source ?? null) : null,
+    coaching: how && revealed ? coaching(messages, script.genuine, how) : null,
     questions: answers
       ? quiz(script, call.linesDelivered, call.focus).map((q) => ({ line: script.lines[q.index].text, options: q.options }))
       : null,
@@ -66,3 +78,14 @@ export async function showCall(ctx: QueryCtx, call: Doc<"calls">, messages: Doc<
     }))),
   };
 }
+
+/** All the live agent is told: who it plays, and the last thing it heard. */
+export const forCaller = internalQuery({
+  args: { callId: v.id("calls") },
+  returns: v.union(v.null(), v.object({ name: v.string(), org: v.string(), said: v.string() })),
+  handler: async (ctx, { callId }) => {
+    const call = await ctx.db.get(callId);
+    const said = (await recentMessages(ctx, callId, 20)).find((m) => m.role === "trainee")?.text;
+    return call && !call.outcome && said ? { name: call.script.caller, org: call.script.org, said } : null;
+  },
+});

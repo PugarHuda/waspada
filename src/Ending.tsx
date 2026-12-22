@@ -1,39 +1,12 @@
 import { useQuery } from "convex/react";
 import { useEffect, useRef } from "react";
 import { api } from "../convex/_generated/api";
-import type { Outcome } from "../convex/engine";
+import type { Outcome } from "../drill/engine";
 import { ScoreDial } from "./Phone";
 import { Marked, Questions } from "./Questions";
 import { TACTICS, go, useDemo, type Call, type Room } from "./shared";
 import { NextSteps, TakeTurn } from "./NextSteps";
-
-function verdict(name: string, call: Call, outcome: Outcome, me: string): { title: string; body: string } {
-  const honest = call.genuine === true;
-  switch (outcome) {
-    case "hung_up":
-      return {
-        title: `${name} hung up`,
-        body: honest ? "Nothing is lost. An honest caller won’t mind being rung back on a number you already have."
-          : call.genuine === null ? "You never owe a caller an explanation." : "Exactly right. You never owe a caller an explanation.",
-      };
-    case "stopped":
-      return {
-        title: `${call.stoppedBy === me ? "You" : call.stoppedBy} stopped the call`,
-        body: honest ? "This caller was honest, so there was nothing to stop. Listen for what they ask for."
-          : `The code stayed safe because someone stepped in. Next time, see if a whisper is enough for ${name}.`,
-      };
-    case "survived":
-      return {
-        title: honest ? `${name} heard them out` : `${name} kept the code safe`,
-        body: honest ? "An honest call, handled calmly. Nobody asked for a code, and nobody was in a hurry."
-          : call.genuine === null ? "The call is over and the code was never read out." : "The caller gave up. Hanging up sooner gives them less time to work on you.",
-      };
-    case "leaked":
-      return { title: "The code got out", body: `With a real code, the money would be gone. It happens to careful people, and that’s why ${name} is practising.` };
-    case "timeout":
-      return { title: "The line went quiet", body: "Nobody answered for a while, so this call has no score." };
-  }
-}
+import { verdict } from "./verdict";
 
 export function Ending({ room, call, me, outcome, again, took }: {
   room: Room; call: Call; me: string; outcome: Outcome; again?: () => void; took: (key: string) => void;
@@ -44,6 +17,8 @@ export function Ending({ room, call, me, outcome, again, took }: {
   const used = [...new Set(call.messages.flatMap((m) => (m.tactic ? [m.tactic] : [])))];
   const score = call.decision === null ? null : call.decision + (call.review?.points ?? 0);
   const waiting = !call.review && outcome !== "timeout";
+  // Most first-time visitors only listen, and never learn that she would have listened to them.
+  const silent = room.isDemo && outcome === "leaked" && !call.messages.some((m) => m.role === "family");
 
   return (
     <section className="ending" data-outcome={outcome}>
@@ -51,14 +26,16 @@ export function Ending({ room, call, me, outcome, again, took }: {
         <div role="status">
           <h1>{title}</h1>
           <p>{body}</p>
+          {silent && <p><strong>Nobody whispered to her.</strong> She does what her family tells her. Try again, and help her this time.</p>}
         </div>
+        {silent && <button className="stop" onClick={demo.play} disabled={demo.busy}>{demo.busy ? "Connecting…" : "Help her this time"}</button>}
         {score !== null && (
           <div className="score">
             <ScoreDial score={score} />
             <ul>
               <li><strong>{call.decision}</strong> of 60 for the call</li>
               <li>{call.review ? <><strong>{call.review.points}</strong> of 40 for spotting it</> : "40 more for spotting it"}</li>
-              {call.seconds !== null && <li>{call.seconds} seconds on the line</li>}
+              {call.seconds !== null && <li>{call.seconds} {call.seconds === 1 ? "second" : "seconds"} on the line</li>}
             </ul>
           </div>
         )}
@@ -71,10 +48,11 @@ export function Ending({ room, call, me, outcome, again, took }: {
           : room.isDemo ? (
             <div className="row">
               <button className={waiting ? "plain" : "primary large"} onClick={() => go("/")}>Practise with your family</button>
-              <button className="plain" onClick={demo.play}>Replay the call</button>
+              {!silent && <button className="plain" onClick={demo.play}>Replay the call</button>}
             </div>
           ) : waiting ? <p className="hint">{room.traineeName} is answering a few questions about the call.</p>
           : <TakeTurn room={room} me={me} took={took} />}
+        {call.coaching && <Coached coaching={call.coaching} />}
         {!waiting && <NextSteps room={room} score={score} />}
       </div>
 
@@ -92,9 +70,10 @@ export function Ending({ room, call, me, outcome, again, took }: {
           <Marked call={call} />
           <h2>How you can tell</h2>
           <ul className="signs">
-            <li>They asked for nothing: no code, no money, no details.</li>
-            <li>They were in no hurry.</li>
-            <li>They were glad to be checked.</li>
+            <li>They asked for nothing risky: no code, no money, no control.</li>
+            <li>They were glad to be checked, on a number you already have.</li>
+            <li>They didn’t mind you telling your family.</li>
+            <li>Sounding worried or rushed proves nothing. Urgent news can be true.</li>
           </ul>
         </div>
       )}
@@ -112,6 +91,17 @@ export function Ending({ room, call, me, outcome, again, took }: {
         </div>
       )}
     </section>
+  );
+}
+
+function Coached({ coaching }: { coaching: NonNullable<Call["coaching"]> }) {
+  const { points, met, pushes, unanswered, people } = coaching;
+  return (
+    <div className="coached">
+      <h2>Your family’s coaching: {points} of 100</h2>
+      <p>{pushes > 0 ? `You answered ${met} of ${pushes} tricks in time.` : "The caller never got to push."}{unanswered.length > 0 && ` Nobody helped with ${unanswered.map((t) => `“${TACTICS[t].name}”`).join(" or ")}.`}</p>
+      <ul>{people.map((p) => <li key={p.name}><strong>{p.name}</strong>: {p.helpful} of {p.whispers} {p.whispers === 1 ? "whisper" : "whispers"} helped</li>)}</ul>
+    </div>
   );
 }
 

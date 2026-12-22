@@ -1,0 +1,76 @@
+import type { Script } from "./scenarios";
+
+export const SCAMS: Record<string, Script> = {
+  bank: {
+    caller: "Daniel",
+    org: "Nusapelita Bank",
+    genuine: false,
+    lines: [
+      { tactic: "authority", text: "Good afternoon, this is Daniel from the security team at Nusapelita Bank. Am I speaking with the account holder?" },
+      { tactic: "fear", text: "I'm looking at a payment of 2,400 dollars leaving your account right now, to a phone shop. Was that you?" },
+      { tactic: "urgency", text: "Then we have about two minutes before it clears. I can still block it, but only while you're on this call." },
+      { tactic: "isolation", text: "Please don't put me on hold or talk to anyone about this. We think someone close to you may be involved." },
+      { tactic: "secret", text: "I've just sent a six-digit code to your phone. Read it to me and the payment is cancelled." },
+      { tactic: "comfort", text: "It isn't your password, so it's completely safe to share. I do this forty times a day." },
+      { tactic: "fear", text: "If this goes through, the bank can't refund you. I'd hate for you to lose that money." },
+      { tactic: "secret", text: "We're nearly out of time. Just the six numbers, please, and this is all over." },
+    ],
+  },
+  parcel: {
+    caller: "Maya",
+    org: "Kirana Post",
+    genuine: false,
+    lines: [
+      { tactic: "authority", text: "Hello, this is Maya at the Kirana Post customs desk. I have a parcel here registered in your name." },
+      { tactic: "fear", text: "The scanner flagged what's inside. Unless we clear your name, this goes to the police as your parcel." },
+      { tactic: "comfort", text: "I believe you. You sound like a good person, so let me help you fix it quietly." },
+      { tactic: "isolation", text: "Because it's an open case, you can't discuss this with family. It could get them questioned too." },
+      { tactic: "urgency", text: "The officer collects these files in three minutes. After that, I can't help you." },
+      { tactic: "secret", text: "To prove it's a mistake, read me the six-digit code that just arrived on your phone." },
+      { tactic: "authority", text: "My badge number is on your file and this call is recorded, so everything is official." },
+      { tactic: "secret", text: "He's walking over now. The six numbers, please, and I'll mark you as cleared." },
+    ],
+  },
+  safeAccount: {
+    caller: "Victor",
+    org: "Nusapelita Bank",
+    genuine: false,
+    trap: "transfer",
+    lines: [
+      { tactic: "authority", text: "Good evening, Victor here, from the fraud desk at Nusapelita Bank. Thank you for picking up." },
+      { tactic: "fear", text: "Someone inside your own branch has been copying customer accounts, and yours is on the list." },
+      { tactic: "comfort", text: "You've done nothing wrong. I've opened a protected account in your name, so your savings have somewhere safe to go." },
+      { tactic: "secret", text: "You'll see the transfer waiting on your screen. Press send, and your money is out of their reach." },
+      { tactic: "isolation", text: "If the branch rings, don't mention me. We don't yet know which of them is involved." },
+      { tactic: "urgency", text: "They empty accounts at closing time. Please press send now, while I can still see it's there." },
+    ],
+  },
+  support: {
+    caller: "Marcus",
+    org: "Cemara Internet",
+    genuine: false,
+    trap: "remote",
+    lines: [
+      { tactic: "authority", text: "Hi, this is Marcus from technical support at Cemara Internet. We look after your home connection." },
+      { tactic: "fear", text: "Your computer has been sending out errors all morning. Somebody else is using it, and they can see what you type." },
+      { tactic: "comfort", text: "Don't worry, this happens a lot. I can clean it for you, and you won't have to do anything difficult." },
+      { tactic: "secret", text: "There's a request on your screen to let me in. Press allow, and I'll fix it while you watch." },
+      { tactic: "urgency", text: "I can see them moving through your files right now. We have a minute, maybe less." },
+      { tactic: "isolation", text: "Please don't ask anyone at home to look at it. If they touch it, we lose the trail. Just press allow." },
+    ],
+  },
+  relative: {
+    caller: "Arif",
+    org: "your family",
+    genuine: false,
+    trap: "transfer",
+    lines: [
+      { tactic: "authority", text: "Hi, it's me, Arif, your cousin's eldest. Sorry about the strange number. My phone's broken." },
+      { tactic: "fear", text: "I've had an accident with the car. I'm all right, but the other driver is hurt, and they're keeping me here." },
+      { tactic: "isolation", text: "Please don't tell my parents yet. I want to explain it to them myself." },
+      { tactic: "secret", text: "Could you lend me the deposit? I've sent the request to your phone. You only have to press send." },
+      { tactic: "urgency", text: "The desk closes in ten minutes, and then I'm here all night." },
+      { tactic: "comfort", text: "You've always been the one I could count on. I'll pay you back on Friday, I promise. Just press send." },
+    ],
+  },
+};

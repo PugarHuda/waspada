@@ -1,7 +1,7 @@
 import { useMutation } from "convex/react";
 import { useState, type FormEvent } from "react";
 import { api } from "../convex/_generated/api";
-import type { Pick } from "../convex/scoring";
+import type { Pick } from "../drill/scoring";
 import { Problem, TACTICS, keyFor, message, type Call } from "./shared";
 
 export function Marked({ call }: { call: Call }) {

@@ -23,10 +23,14 @@ export const outcome = v.union(
 
 export const source = v.object({ title: v.string(), url: v.string() });
 
+/** What the caller is after: a code, a transfer, or control of the screen. */
+export const trap = v.union(v.literal("code"), v.literal("transfer"), v.literal("remote"));
+
 export const script = v.object({
   caller: v.string(),
   org: v.string(),
   genuine: v.boolean(),
+  trap: v.optional(trap),
   lines: v.array(v.object({ tactic: v.optional(tactic), text: v.string() })),
   source: v.optional(source),
 });
@@ -44,6 +48,9 @@ export const review = v.object({ saidGenuine: v.boolean(), right: v.number(), to
   // Tactics to ask about again on the next call.
   missed: v.optional(v.array(tactic)),
 });
+
+/** Out of three each. */
+export const mark = v.object({ scams: v.number(), genuine: v.number() });
 
 export default defineSchema({
   rooms: defineTable({
@@ -63,6 +70,8 @@ export default defineSchema({
     focus: v.optional(v.array(tactic)),
     // A copy, so a story refreshed overnight can't change a call in progress.
     script,
+    // Honest calls get one too, so what is on the screen gives nothing away.
+    trap: v.optional(trap),
     practiceCode: v.string(),
     // Digits of the practice code heard so far. Other numbers are never kept.
     heard: v.string(),
@@ -96,6 +105,15 @@ export default defineSchema({
     url: v.string(),
     fetchedAt: v.number(),
   }),
+
+  // The before-and-after test. Scores only: no names, no words, nothing about the person.
+  studies: defineTable({
+    key: v.string(),
+    first: v.union(v.literal("A"), v.literal("B")),
+    roomId: v.optional(v.id("rooms")),
+    before: v.optional(mark),
+    after: v.optional(mark),
+  }).index("by_key", ["key"]),
 
   // Drills written from real FTC warnings, one per alert.
   stories: defineTable({ url: v.string(), script }).index("by_url", ["url"]),

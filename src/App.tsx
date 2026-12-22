@@ -4,6 +4,7 @@ import { api } from "../convex/_generated/api";
 import { Cord } from "./Cord";
 import { RoomPage } from "./Drill";
 import { WallPhone } from "./Phone";
+import { Study } from "./Study";
 import { Problem, TACTICS, go, message, useDemo } from "./shared";
 
 function useHash() {
@@ -25,7 +26,7 @@ export function App() {
         <a href="#/" className="brand">Waspada</a>
         <span className="brand-note">Indonesian for “stay alert”</span>
       </header>
-      <main>{code ? <RoomPage key={code} code={code} /> : path === "judges" ? <Judges /> : <Home />}</main>
+      <main>{code ? <RoomPage key={code} code={code} /> : path === "judges" ? <Judges /> : path === "test" ? <Study /> : <Home />}</main>
     </>
   );
 }
@@ -53,7 +54,7 @@ function Home() {
         <div className="pitch">
           <h1>Practise the scam call before the real one rings</h1>
           <p className="lead">
-            A pretend scammer calls someone you love. The family watches live, whispers what to do, and can cut the line.
+            A pretend caller rings someone you love. The family watches live, whispers what to do, and can cut the line.
           </p>
           <button className="stop" onClick={demo.play} disabled={demo.busy}>
             {demo.busy ? "Connecting…" : "Listen in on a scam call"}
@@ -87,6 +88,8 @@ function Home() {
         </form>
       </section>
 
+      <p className="invite-test"><a href="#/test">Could you tell a scam from a real call?</a> Take the ten-minute test, before and after practising.</p>
+
       <section className="tricks">
         <h2>Six tricks to listen for</h2>
         <dl>{Object.values(TACTICS).map((t) => <div key={t.name}><dt className="trick">{t.name}</dt><dd>{t.tip}</dd></div>)}</dl>
@@ -102,13 +105,13 @@ function Judges() {
       <h1>See it in a minute</h1>
       <ol>
         <li><strong>Turn your sound on and start the call below.</strong> It plays itself. Every line is written to Convex and pushed to every open screen.</li>
-        <li><strong>Whisper to Grandma Sari.</strong> She does what you tell her. Say nothing, and she reads out the code.</li>
+        <li><strong>Whisper to Grandma Sari.</strong> She does what you tell her, and the highlighted whisper is a good answer. Say nothing, and she reads out the code.</li>
         <li><strong>Open the same link in a second window.</strong> Whisper or cut the line in one, and watch the other.</li>
-        <li><strong>Answer the questions afterwards.</strong> They make up 40 of the 100 points.</li>
+        <li><strong>Answer the questions afterwards.</strong> They make up 40 of the 100 points, and your whispers get a coaching score of their own.</li>
       </ol>
       <button className="stop" onClick={demo.play} disabled={demo.busy}>{demo.busy ? "Connecting…" : "Start the call"}</button>
       <Problem text={demo.error} />
-      <p>To play the other side, <a href="#/">take a practice call</a>. From the second call on, some callers are genuine, and some stories come from this week’s FTC warnings.</p>
+      <p>To play the other side, <a href="#/">take a practice call</a>. From the second call on, some callers are genuine, some want a transfer or control of your screen, and some stories come from this week’s FTC warnings. <a href="#/test">The test</a> measures whether practising helps.</p>
     </section>
   );
 }

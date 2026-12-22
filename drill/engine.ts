@@ -1,5 +1,5 @@
 // The rules of a drill. Pure code: the AI may add a reaction or draft a story, but it
-// never decides the tactic, the score, or whether the code leaked.
+// never decides the tactic, the score, or whether someone gave in.
 import type { Script, Tactic } from "./scenarios";
 
 export type Outcome = "hung_up" | "stopped" | "survived" | "leaked" | "timeout";

@@ -4,7 +4,7 @@ import { Agent } from "@mastra/core/agent";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { internalAction } from "./_generated/server";
-import { safeReaction } from "./engine";
+import { safeReaction } from "../drill/engine";
 
 // One AssemblyAI key covers both the speech-to-text and this model, through their LLM Gateway.
 export const model = {
@@ -37,7 +37,7 @@ export const speak = internalAction({
   handler: async (ctx, { callId, index }) => {
     let reaction: string | undefined;
     try {
-      const turn = await ctx.runQuery(internal.calls.forCaller, { callId });
+      const turn = await ctx.runQuery(internal.callView.forCaller, { callId });
       if (!turn) return null;
       const result = await caller.generate(`You are ${turn.name} from ${turn.org}.\n<person>${turn.said}</person>`, {
         modelSettings: { maxOutputTokens: 60, temperature: 0 },

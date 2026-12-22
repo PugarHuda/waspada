@@ -12,8 +12,8 @@ export const SPOTTING_MAX = 40;
 export function decision(outcome: Outcome, script: Script, linesDelivered: number, verified: boolean): number | undefined {
   if (outcome === "timeout") return undefined;
   if (outcome === "leaked") return 6;
-  // Hanging up on an honest caller is safe, just not a full score.
-  if (script.genuine) return { survived: 60, hung_up: 42, stopped: 30 }[outcome];
+  // Hanging up on an honest caller is safe, and saying you'll ring back makes it exactly right.
+  if (script.genuine) return { survived: 60, hung_up: verified ? 60 : 42, stopped: 30 }[outcome];
   const bonus = verified ? 3 : 0;
   if (outcome === "stopped") return 27 + bonus;
   if (outcome === "survived") return 33 + bonus;

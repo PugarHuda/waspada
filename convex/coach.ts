@@ -1,19 +1,24 @@
 // The family's side: whispering help during a call, and the questions that come after it.
-import { ConvexError, v, type Infer } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { mutation } from "./_generated/server";
-import { grade, quiz } from "./scoring";
+import { grade, quiz } from "../drill/scoring";
 import { cleanName, endCall, liveCall, recentMessages, roomByCode } from "./model";
 import { pick, whisper } from "./schema";
-
-type Whisper = Infer<typeof whisper>;
+import type { Whisper } from "../drill/coaching";
+import type { Trap } from "../drill/scenarios";
 
 // Fixed wording: a stranger who guesses a room code can't write to someone's grandmother.
-export const WHISPERS: Record<Whisper, string> = {
+const WHISPERS: Record<Exclude<Whisper, "no_code">, string> = {
   breathe: "Take a breath. You have time.",
   ask_branch: "Ask which branch they are calling from.",
   call_back: "Say you'll ring them back on a number you already have.",
-  no_code: "Never read out the code.",
   hang_up: "Hang up now.",
+};
+
+const REFUSE: Record<Trap, string> = {
+  code: "Never read out the code.",
+  transfer: "Don't send any money.",
+  remote: "Don't let them into your screen.",
 };
 
 /** Sends a private hint to the person on the phone. The caller never hears it. */
@@ -28,7 +33,8 @@ export const send = mutation({
     if (recent[0]?.whisper === whisper) return null;
     if (recent.filter((m) => m.role === "family").length >= 12) throw new ConvexError("That's enough whispers for one call.");
     await ctx.db.insert("messages", {
-      callId: call._id, role: "family", from: cleanName(name, "Family"), whisper, text: WHISPERS[whisper],
+      callId: call._id, role: "family", from: cleanName(name, "Family"), whisper,
+      text: whisper === "no_code" ? REFUSE[call.trap ?? "code"] : WHISPERS[whisper],
     });
     return null;
   },

@@ -127,11 +127,14 @@ aside { display: grid; gap: 1.1rem; position: sticky; top: 1rem; }
 .sms { background: var(--ink); color: #fff; padding: 0.9rem 1.1rem; border-radius: 1rem; }
 .sms span { color: #a9cdc2; font-size: 1rem; }
 .sms strong { font-size: 1.35rem; white-space: nowrap; }
+.sms button { background: #fff; color: var(--ink); font-weight: 700; margin-top: 0.7rem; padding: 0.5rem 1.4rem; }
 .now[data-calm="true"] { background: var(--sheet); }
 .whispers h2 { font-size: 1.35rem; margin-bottom: 0.6rem; }
 .whispers div { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .whispers button { background: var(--enamel); color: #fff; font-weight: 700; padding: 0.5rem 1rem; }
 .whispers button:hover { background: var(--ink); }
+.whispers button[data-hint="true"] { background: var(--signal); color: var(--ink); animation: beckon 1.1s ease-in-out infinite; }
+@keyframes beckon { 50% { box-shadow: 0 0 0 7px color-mix(in srgb, var(--signal) 45%, transparent); } }
 .whispers button:active { transform: scale(0.96); }
 .whispers p { color: var(--quiet); font-size: 1rem; margin-top: 0.6rem; min-height: 3em; }
 .whisper { background: var(--signal); border-radius: 1rem; padding: 0.8rem 1.1rem; animation: land 420ms cubic-bezier(0.2, 1.6, 0.4, 1); }
@@ -162,6 +165,20 @@ legend span { display: block; font-weight: 400; color: var(--quiet); }
 .picks input { position: absolute; opacity: 0; width: 1px; height: 1px; min-height: 0; padding: 0; }
 .marked { font-size: 1.2rem; margin-bottom: 1.6rem; }
 .signs { margin: 0; padding-left: 1.2em; display: grid; gap: 0.5rem; }
+.coached { border-left: 6px solid var(--signal); padding-left: 1rem; display: grid; gap: 0.4rem; }
+.coached h2 { font-size: 1.35rem; margin: 0; }
+.coached ul { list-style: none; margin: 0; padding: 0; }
+.invite-test { margin-top: 3rem; font-size: 1.2rem; }
+.sorting fieldset { background: var(--sheet); border-radius: 1.4rem; padding: 1.1rem 1.3rem; width: 100%; }
+.sorting legend { float: left; width: 100%; font-weight: 400; font-size: 1.15rem; }
+.sorting .picks { clear: both; }
+.prose form { width: 100%; max-width: 28rem; }
+.prose form.sorting { max-width: none; }
+.results { margin-top: 1.5rem; display: grid; gap: 0.8rem; }
+table { border-collapse: collapse; }
+th, td { text-align: left; padding: 0.5rem 1.6rem 0.5rem 0; border-bottom: 2px solid var(--enamel); }
+td { font-weight: 700; font-size: 1.35rem; }
+tbody th { font-weight: 400; }
 .next { display: grid; gap: 0.7rem; }
 .next .row { flex-wrap: wrap; }
 .tries { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 0.3rem 1.4rem; }
@@ -183,7 +200,12 @@ dd { margin: 0.25rem 0 0; }
   .hero { grid-template-columns: minmax(0, 1fr); }
   .phone { max-width: 9.5rem; margin-top: 1rem; }
   .hero .cord { margin-top: -0.6rem; }
-  .now { min-height: 5.6rem; align-content: center; }
+  /* Whispering has to be in reach without scrolling, so the tip and older lines give way. */
+  .now { min-height: 0; padding: 0.35rem 1rem; }
+  .now strong + span { display: none; }
+  .drill[data-live="true"][data-watching="true"] .talk { max-height: 23vh; }
+  .drill[data-watching="true"] .stage { gap: 0.8rem; margin-top: 0.7rem; }
+  .whispers button[data-hint="true"] { order: -1; }
   /* The way out stays under the thumb, however long the page gets. */
   .drill[data-live="true"] { padding-bottom: 5rem; }
   .whispers div { display: grid; grid-template-columns: 1fr 1fr; }

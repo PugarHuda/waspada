@@ -1,10 +1,10 @@
 // Grandma Sari, who answers the phone in the demo.
-import { v, type Infer } from "convex/values";
+import { v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
 import { internalMutation } from "./_generated/server";
 import { MAX_MESSAGES, traineeSays } from "./calls";
 import { recentMessages } from "./model";
-import type { whisper } from "./schema";
+import type { Whisper } from "../drill/coaching";
 
 export const DEMO_NAME = "Grandma Sari";
 const DEMO_SCRIPT = [
@@ -14,7 +14,7 @@ const DEMO_SCRIPT = [
   "All right. I won't tell anyone.",
   "Wait, it just came. Let me find my glasses.",
 ];
-const DEMO_ANSWERS: Record<Infer<typeof whisper>, string> = {
+const DEMO_ANSWERS: Record<Whisper, string> = {
   breathe: "Let me sit down for a moment. I need to think about this.",
   ask_branch: "Which branch are you calling from, young man?",
   call_back: "I'd rather ring the bank myself, on the number on my card.",

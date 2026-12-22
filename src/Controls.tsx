@@ -1,32 +1,44 @@
 import { useAction, useMutation } from "convex/react";
 import { useEffect, useRef, useState } from "react";
 import { api } from "../convex/_generated/api";
+import { HELPS, type Whisper } from "../drill/coaching";
+import type { Trap } from "../drill/scenarios";
 import { Problem, message, type Call, type Room } from "./shared";
 import { listen, type Mic } from "./voice";
 
-const WHISPERS = [
+const REFUSE: Record<Trap, string> = {
+  code: "Don’t read out the code",
+  transfer: "Don’t send any money",
+  remote: "Don’t let them in",
+};
+const whispers = (trap: Trap): Array<[Whisper, string]> => [
   ["breathe", "Take a breath"],
   ["ask_branch", "Ask which branch"],
   ["call_back", "Ring them back yourself"],
-  ["no_code", "Don’t read out the code"],
+  ["no_code", REFUSE[trap]],
   ["hang_up", "Hang up now"],
-] as const;
+];
 
 /** The family's controls. Whispering comes first: the aim is that the person on the phone ends it alone. */
-export function Coach({ call, code, me, trainee }: { call: Call; code: string; me: string; trainee: string }) {
+export function Coach({ call, code, me, trainee, guide }: { call: Call; code: string; me: string; trainee: string; guide: boolean }) {
   const stop = useMutation(api.coach.stop);
   const whisper = useMutation(api.coach.send);
   const [error, setError] = useState("");
   const said = call.messages.findLast((m) => m.role === "family");
+  // In the demo we point at a good answer. A real family has to choose, because that is what gets scored.
+  const heard = call.messages.findLastIndex((m) => m.role === "caller");
+  const tactic = call.messages[heard]?.tactic;
+  const answered = call.messages.slice(heard + 1).some((m) => m.role === "family");
+  const hint = guide && tactic && !answered ? HELPS[tactic][0] : undefined;
   const run = (work: Promise<null>) => { setError(""); work.catch((e) => setError(message(e))); };
   return (
     <>
       <section className="whispers" aria-labelledby="whisper">
-        <h2 id="whisper">Whisper to {trainee}</h2>
-        <div>{WHISPERS.map(([id, label]) => (
-          <button key={id} onClick={() => run(whisper({ code, name: me, whisper: id }))}>{label}</button>
+        <h2 id="whisper">{hint ? `${trainee} needs you` : `Whisper to ${trainee}`}</h2>
+        <div>{whispers(call.trap).map(([id, label]) => (
+          <button key={id} data-hint={id === hint} onClick={() => run(whisper({ code, name: me, whisper: id }))}>{label}</button>
         ))}</div>
-        <p aria-live="polite">{said ? `${said.from === me ? "You" : said.from} whispered: “${said.text}”` : "The caller can’t hear you."}</p>
+        <p aria-live="polite">{said ? `${said.from === me ? "You" : said.from} whispered: “${said.text}”` : guide ? "Pick one before she answers. The caller can’t hear you." : "The caller can’t hear you."}</p>
       </section>
       <div className="bar">
         <button className="stop cut" onClick={() => run(stop({ code, name: me }))}>Cut the line</button>
@@ -37,12 +49,33 @@ export function Coach({ call, code, me, trainee }: { call: Call; code: string; m
   );
 }
 
+/** What a caller might be after. Honest calls come with one too, so it gives nothing away. */
+function Screen({ call, giveIn }: { call: Call; giveIn: () => void }) {
+  if (call.trap === "code") {
+    return (
+      <div className="sms">
+        <span>New text message</span>
+        <p>Your code is <strong>{call.practiceCode?.replace(/(...)/, "$1 ")}</strong>. Never share it with anyone.</p>
+      </div>
+    );
+  }
+  const money = call.trap === "transfer";
+  return (
+    <div className="sms">
+      <span>{money ? "Your pretend bank app" : "Your pretend computer"}</span>
+      <p>{money ? <>Transfer waiting: <strong>1,900 dollars</strong></> : "Someone wants to see and control this screen."}</p>
+      <button onClick={giveIn}>{money ? "Send" : "Allow"}</button>
+    </div>
+  );
+}
+
 const QUICK = ["Who is this?", "What should I do?", "I’ll call them back myself", "No, I won’t do that"];
 
 export function TraineeControls({ room, call, secret }: { room: Room; call: Call; secret: string }) {
   const args = { code: room.code, key: secret };
   const say = useMutation(api.calls.say);
   const hangUp = useMutation(api.calls.hangUp);
+  const giveIn = useMutation(api.calls.giveIn);
   const [text, setText] = useState("");
   const [error, setError] = useState("");
   // A whisper stays up until the person has answered the caller.
@@ -60,10 +93,7 @@ export function TraineeControls({ room, call, secret }: { room: Room; call: Call
           <p>{whisper.text}</p>
         </div>
       )}
-      <div className="sms">
-        <span>New text message</span>
-        <p>Your code is <strong>{call.practiceCode?.replace(/(...)/, "$1 ")}</strong>. Never share it with anyone.</p>
-      </div>
+      <Screen call={call} giveIn={() => giveIn(args).catch((e) => setError(message(e)))} />
       {room.voiceReady && <Microphone args={args} send={send} />}
       <form className="reply" onSubmit={(e) => { e.preventDefault(); send(text); setText(""); }}>
         <label htmlFor="reply">Your reply</label>
@@ -82,7 +112,7 @@ export function TraineeControls({ room, call, secret }: { room: Room; call: Call
 }
 
 function Microphone({ args, send }: { args: { code: string; key: string }; send: (t: string) => void }) {
-  const token = useAction(api.voice.token);
+  const token = useAction(api.speech.token);
   const mic = useRef<Mic | null>(null);
   const gone = useRef(false);
   const [state, setState] = useState<"off" | "opening" | "on">("off");
