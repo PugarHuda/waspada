@@ -69,9 +69,10 @@ test("questions look the same for real and fake calls, and only right answers ea
 test("a drafted story line can only ever ask for the practice code", () => {
   for (const bad of [
     "Hello, I'm calling from the U.S. Marshals about your fine.", "Buy gift cards and read me the numbers.",
-    "Please transfer it now, before it is too late.", "Go to fix-it.com right away please.", "I need your card number to continue.",
+    "Please transfer it now, before it is too late.", "Go to fix-it.com right away please.", "I need money for bail right now, Grandpa.", "I need your card number to continue.",
   ]) expect(safeLine(bad)).toBe(false);
   expect(safeLine("Please read out what just arrived on your phone.", true)).toBe(false);
+  expect(safeLine("I just got a code on my phone. Read it to me.", true)).toBe(false);
   expect(safeLine("Please read me the six-digit code on your phone.", true)).toBe(true);
 });
 

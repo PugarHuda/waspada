@@ -84,6 +84,6 @@ const REAL_NAMES =
 /** A drafted story line may only ever ask for the practice code. Anything that could work as a real scam is refused. */
 export function safeLine(text: string, asksForCode = false): boolean {
   if (text.length < 15 || text.length > 260 || /[\d@<>\n*]|https?:|www\.|\.(com|gov|org)\b/i.test(text) || REAL_NAMES.test(text)) return false;
-  if (/\b(gift cards?|bitcoin|crypto\w*|wire|transfer|deposit|pay(ment)?|cash|password|card number|account number|download|install|click|scan|address|date of birth|(need|send|give) (me )?(that|the|your|some) (money|fine)|scams?|scammers?|Consumer Protection)\b/i.test(text)) return false;
-  return !asksForCode || /\bcode\b/i.test(text);
+  if (/\b(gift cards?|bitcoin|crypto\w*|wire|transfer|deposit|pay(ment)?|cash|password|card number|account number|download|install|click|scan|address|date of birth|money|bail|fine|funds?|financial|scams?|scammers?|Consumer Protection)\b/i.test(text)) return false;
+  return !asksForCode || (/\bcode\b/i.test(text) && !/\bmy (phone|screen)\b/i.test(text));
 }

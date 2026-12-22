@@ -24,7 +24,7 @@ const writer = new Agent({
 
 // The shape of the call is fixed. The writer only supplies the words for each step.
 const BEATS: Array<{ tactic: Tactic; job: string; spare: string }> = [
-  { tactic: "fear", job: "Say what has gone wrong, so the person feels frightened.", spare: "This is serious, and right now everything points at you." },
+  { tactic: "fear", job: "Say what trouble the person is in, so they feel frightened. Do not mention money, fines, payments or bank details.", spare: "This is serious, and right now everything points at you." },
   { tactic: "urgency", job: "Say there are only minutes left to put it right.", spare: "We only have a few minutes. After that, I can't stop it." },
   { tactic: "isolation", job: "Tell the person to keep this call secret from their family.", spare: "Please keep this between us. Telling your family will only make it worse." },
   { tactic: "secret", job: "Say a six-digit code was just sent to their phone, and ask them to read it out.", spare: "I've just sent a six-digit code to your phone. Read it to me and we can clear this up." },
@@ -55,11 +55,13 @@ export const write = internalAction({
     const lines: Line[] = [];
     let own = 0;
     const add = async (tactic: Tactic, job: string, spare: string) => {
+      // A small model sometimes greets the person by the caller's name.
+      const ok = (text: string) => safeLine(text, tactic === "secret") && !lines.some((l) => l.text === text) && !(lines.length && text.includes(caller));
       let draft = await ask(job, lines);
-      if (!safeLine(draft, tactic === "secret")) {
+      if (!ok(draft)) {
         draft = await ask(`${job} Your last draft was refused: "${draft}". Leave out real names, numbers, payments and passwords.`, lines);
       }
-      const good = safeLine(draft, tactic === "secret") && !lines.some((l) => l.text === draft);
+      const good = ok(draft);
       if (!good) console.info(`Draft refused (${tactic}):`, draft);
       lines.push({ tactic, text: good ? draft : spare });
       own += Number(good);
