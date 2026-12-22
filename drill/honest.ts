@@ -58,6 +58,17 @@ export const HONEST: Record<string, Script> = {
       { text: "No trouble at all. You can pick it up any day this week. Bye now." },
     ],
   },
+  niece: {
+    caller: "Rina",
+    org: "your family",
+    genuine: true,
+    lines: [
+      { text: "Hi, it's Rina, your niece. I'm on a friend's phone, because mine is at the repair shop." },
+      { text: "The train has broken down, so I'll be an hour late for dinner. Please start without me." },
+      { text: "If you're not sure it's me, ask me for our family word, or ring my mum. I'd do the same." },
+      { text: "I don't need anything from you. Just save me some food. See you later." },
+    ],
+  },
   outage: {
     caller: "Marcus",
     org: "Cemara Internet",

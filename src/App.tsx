@@ -105,13 +105,13 @@ function Judges() {
       <h1>See it in a minute</h1>
       <ol>
         <li><strong>Turn your sound on and start the call below.</strong> It plays itself. Every line is written to Convex and pushed to every open screen.</li>
-        <li><strong>Whisper to Grandma Sari.</strong> She does what you tell her, and the highlighted whisper is a good answer. Say nothing, and she reads out the code.</li>
+        <li><strong>Whisper to Grandma Sari.</strong> She does what you tell her, and the highlighted whisper is a good answer. <strong>Ring them back yourself</strong> has the best ending. Say nothing, and she reads out the code.</li>
         <li><strong>Open the same link in a second window.</strong> Whisper or cut the line in one, and watch the other.</li>
         <li><strong>Answer the questions afterwards.</strong> They make up 40 of the 100 points, and your whispers get a coaching score of their own.</li>
       </ol>
       <button className="stop" onClick={demo.play} disabled={demo.busy}>{demo.busy ? "Connecting…" : "Start the call"}</button>
       <Problem text={demo.error} />
-      <p>To play the other side, <a href="#/">take a practice call</a>. From the second call on, some callers are genuine, some want a transfer or control of your screen, and some stories come from this week’s FTC warnings. <a href="#/test">The test</a> measures whether practising helps.</p>
+      <p>To play the other side, <a href="#/">take a practice call</a>. From the second call on, some callers are genuine, some want a transfer or control of your screen, some say they’re family, and some stories come from FTC warnings. <a href="#/test">The test</a> measures whether practising helps.</p>
     </section>
   );
 }

@@ -1,3 +1,5 @@
+import { isEcho } from "./echo";
+
 // Microphone to AssemblyAI streaming speech-to-text, and playing the caller's voice.
 
 const SAMPLE_RATE = 16000;
@@ -29,6 +31,8 @@ export async function listen(
   });
   const socket = new WebSocket(`wss://streaming.assemblyai.com/v3/ws?${query}`);
   let stopped = false;
+  // Did this turn start while the caller was still talking?
+  let over = false;
   const stop = () => {
     if (stopped) return;
     stopped = true;
@@ -45,6 +49,14 @@ export async function listen(
     if (stopped) return;
     const msg = JSON.parse(event.data as string) as { type: string; transcript?: string; end_of_turn?: boolean };
     if (msg.type !== "Turn" || !msg.transcript) return;
+    over ||= busy;
+    if (over && isEcho(msg.transcript, saying)) {
+      if (msg.end_of_turn) { over = false; on.partial(""); }
+      return;
+    }
+    // A real interruption stops the caller, as it would on the phone.
+    if (busy) hush();
+    if (msg.end_of_turn) over = false;
     if (msg.end_of_turn) on.final(msg.transcript);
     else on.partial(msg.transcript);
   };
@@ -54,8 +66,7 @@ export async function listen(
     URL.revokeObjectURL(url);
     const node = new AudioWorkletNode(audio, "pcm");
     node.port.onmessage = ({ data }) => {
-      // Don't transcribe our own caller coming back through the speaker.
-      if (socket.readyState === WebSocket.OPEN && !busy) socket.send(data as ArrayBuffer);
+      if (socket.readyState === WebSocket.OPEN) socket.send(data as ArrayBuffer);
     };
     audio.createMediaStreamSource(stream).connect(node);
   } catch (error) {
@@ -72,6 +83,7 @@ const player = new Audio();
 let bell: AudioContext | undefined;
 let queue: Line[] = [];
 let busy = false;
+let saying = "";
 
 /** Call this from a tap or click, before any sound is due. */
 export function unlock() {
@@ -106,6 +118,7 @@ export async function speak(line: Line, blocked: () => void) {
   busy = true;
   for (let next = queue.shift(); next; next = queue.shift()) {
     const { text, url } = next;
+    saying = text;
     try {
       await (url ? playClip(url) : readOut(text));
     } catch (e) {

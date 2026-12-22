@@ -3,7 +3,7 @@ import { v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
 import { internalMutation } from "./_generated/server";
 import { MAX_MESSAGES, traineeSays } from "./calls";
-import { recentMessages } from "./model";
+import { recentMessages, ringBack } from "./model";
 import type { Whisper } from "../drill/coaching";
 
 export const DEMO_NAME = "Grandma Sari";
@@ -39,7 +39,12 @@ export const turn = internalMutation({
   returns: v.null(),
   handler: async (ctx, { callId }) => {
     const call = await ctx.db.get(callId);
-    if (call && !call.outcome) await traineeSays(ctx, call, demoReply(call, await recentMessages(ctx, callId, MAX_MESSAGES)), true);
+    if (!call || call.outcome) return null;
+    const reply = demoReply(call, await recentMessages(ctx, callId, MAX_MESSAGES));
+    await traineeSays(ctx, call, reply, true);
+    // Told to ring back, she does: the real bank picks up.
+    const after = await ctx.db.get(callId);
+    if (reply === DEMO_ANSWERS.call_back && after && !after.outcome) await ringBack(ctx, after, "own");
     return null;
   },
 });

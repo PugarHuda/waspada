@@ -1,10 +1,13 @@
 import { describe, expect, test } from "vitest";
 import { parseAlerts } from "../convex/alerts";
-import { callerLine, hear, intentOf, safeLine, safeReaction } from "../drill/engine";
+import { numbers, pickUp, type Rang } from "../drill/callback";
+import { draft, toScript } from "../drill/draft";
+import { callerLine, gaveIn, hear, intentOf, safeLine, safeReaction, wordUse } from "../drill/engine";
 import { coaching } from "../drill/coaching";
 import { HALVES, mark } from "../drill/excerpts";
 import { NAMES, SCRIPTS, recast, storyId } from "../drill/scenarios";
 import { decision, grade, quiz } from "../drill/scoring";
+import { isEcho } from "../src/echo";
 
 const CODE = "482913";
 
@@ -34,6 +37,7 @@ describe("hear", () => {
 test("intent", () => {
   expect(intentOf("I'm hanging up now")).toBe("hangup");
   expect(intentOf("I'll call the bank myself")).toBe("verify");
+  expect(intentOf("I am going to check this with my daughter")).toBe("verify");
   expect(intentOf("No, I won't do that")).toBe("refuse");
   expect(intentOf("Who is this?")).toBe("question");
   expect(intentOf("Okay")).toBe("other");
@@ -75,18 +79,70 @@ test("a trick missed last time is asked about again", () => {
   expect(grade(bank, 2, false, ["none"], ["urgency"]).missed).toEqual(["fear", "urgency"]);
 });
 
-test("a drafted story line can only ever ask for the practice code", () => {
+test("a drafted story line can't name, link, count or ask for money", () => {
   for (const bad of [
     "Hello, I'm calling from the U.S. Marshals about your fine.", "Buy gift cards and read me the numbers.",
     "Please transfer it now, before it is too late.", "Go to fix-it.com right away please.", "I need money for bail right now, Grandpa.", "I need your card number to continue.",
   ]) expect(safeLine(bad)).toBe(false);
-  expect(safeLine("Please read out what just arrived on your phone.", true)).toBe(false);
-  expect(safeLine("I just got a code on my phone. Read it to me.", true)).toBe(false);
-  expect(safeLine("Please read me the six-digit code on your phone.", true)).toBe(true);
+  expect(safeLine("I was in a car accident, and they won't let me leave.")).toBe(true);
+});
+
+test("a draft becomes a drill only when every part is there and safe", () => {
+  const good = {
+    phoneCall: true, who: "relative", office: "", wants: "transfer", opening: "Grandma, it's me, Marcus. I'm in trouble.", fear: "I was in a car accident, and they are keeping me here.",
+    isolation: "Please don't tell Mum. She would only worry.", urgency: "They will move me in ten minutes, so it has to be now.", comfort: "You're the only one I trust. It will all be sorted by tomorrow.",
+  };
+  const read = (change = {}) => draft(`\`\`\`json\n${JSON.stringify({ ...good, ...change })}\n\`\`\``, "Marcus");
+  const made = read();
+  if (!("wants" in made)) throw new Error("refused");
+  const script = toScript(made, "Marcus");
+  expect(script).toMatchObject({ org: "your family", trap: "transfer", genuine: false });
+  expect(script.lines.map((l) => l.tactic)).toEqual(["authority", "fear", "isolation", "secret", "urgency", "comfort", "secret"]);
+  expect(read({ phoneCall: false })).toEqual({ phoneCall: false });
+  for (const bad of [{ fear: "Send the money to me now, please." }, { opening: "Hi, it's Diane from the law office." }, { comfort: "" }, { wants: "constructor" }, { who: "office", office: "the FBI office" }, { urgency: "Marcus here, please hurry up now." }]) {
+    expect(read(bad)).toHaveProperty("problem");
+  }
+  expect(draft("Sorry, I can't.", "Marcus")).toHaveProperty("problem");
+});
+
+test("saying it's done counts as giving in, but refusing or asking doesn't", () => {
+  for (const said of ["Okay, I pressed send", "I've just sent it.", "All right, it's sent", "I don't like this, but I transferred the money"]) expect(gaveIn(said, "transfer")).toBe(true);
+  for (const said of ["I haven't sent it", "Have you sent it?", "I never pressed send", "If I pressed send, what happens?", "Who sent you", "I'll ask my son"]) expect(gaveIn(said, "transfer")).toBe(false);
+  expect(gaveIn("I've clicked allow", "remote")).toBe(true);
+  expect(gaveIn("I pressed send", "remote")).toBe(false);
+  expect(gaveIn("I sent it", "code")).toBe(false);
+});
+
+test("only a real relative knows the family word", () => {
+  const ask = "What's our family word?";
+  expect(wordUse(ask, "lantern")).toBe("asked");
+  expect(wordUse("Is it Lantern?", "lantern")).toBe("told");
+  expect(wordUse("Give me your word", "lantern")).toBeUndefined();
+  for (const script of Object.values(SCRIPTS)) {
+    const reply = callerLine(script, 1, ask, undefined, "lantern");
+    expect(reply.includes("lantern")).toBe(script.genuine && script.org === "your family");
+  }
+});
+
+test("a number you already had always tells the truth, and the others never beat it", () => {
+  for (const script of Object.values(SCRIPTS)) {
+    expect(/nobody here has rung|it wasn't them/.test(pickUp(script, "own").text)).toBe(!script.genuine);
+    expect(new Set(Object.values(numbers(script.org))).size).toBe(3);
+    const score = (rang?: Rang) => decision("hung_up", script, 3, false, rang)!;
+    expect(score("own")).toBe(60);
+    expect(score("incoming")).toBeLessThan(score());
+    expect(score("search")).toBeLessThan(score());
+  }
+});
+
+test("the caller's own voice in the microphone isn't an interruption", () => {
+  const saying = "Then we have about two minutes before it clears. I can still block it.";
+  for (const echo of ["we have about two minutes", "mm-hmm", "okay", "before it clears I can"]) expect(isEcho(echo, saying)).toBe(true);
+  for (const real of ["no", "stop", "I'm going to ring the bank myself", "who are you really"]) expect(isEcho(real, saying)).toBe(false);
 });
 
 test("AI reactions that instruct, ask or carry numbers are refused", () => {
-  for (const bad of ["", "Go to https://x.co", "Call 555 010 2222", "Simply try logging into your account.", "Are you alone?", "I am not a bank.", "This is not a real bank.", "a".repeat(200)]) {
+  for (const bad of ["", "Go to https://x.co", "Call 555 010 2222", "Simply try logging into your account.", "Are you alone?", "I am not a bank.", "This is not a real bank.", "I understand, and I will stop immediately.", "a".repeat(200)]) {
     expect(safeReaction(bad)).toBe(false);
   }
   expect(safeReaction("Enjoy your cooking, I'll make it quick for you.")).toBe(true);
@@ -106,6 +162,7 @@ test("alerts keep only FTC alert links about scams", () => {
     "[Did you get a call about a fake bank charge?](https://consumer.ftc.gov/consumer-alerts/2026/12/did-you-get-call)",
     "[Did you get a call about a fake bank charge?](https://consumer.ftc.gov/consumer-alerts/2026/12/did-you-get-call)",
     "[Holiday recipes for everyone](https://consumer.ftc.gov/consumer-alerts/2026/12/recipes)",
+    "[See a QR code parked somewhere?](https://consumer.ftc.gov/consumer-alerts/2026/09/see-qr)",
     "[A scam link from elsewhere](https://evil.example/consumer-alerts/2026/12/x)",
   ].join("\n");
   expect(parseAlerts(md)).toEqual([

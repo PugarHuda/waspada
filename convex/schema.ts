@@ -26,6 +26,9 @@ export const source = v.object({ title: v.string(), url: v.string() });
 /** What the caller is after: a code, a transfer, or control of the screen. */
 export const trap = v.union(v.literal("code"), v.literal("transfer"), v.literal("remote"));
 
+/** Which number they rang back on. */
+export const rang = v.union(v.literal("own"), v.literal("incoming"), v.literal("search"));
+
 export const script = v.object({
   caller: v.string(),
   org: v.string(),
@@ -59,6 +62,8 @@ export default defineSchema({
     traineeKey: v.string(),
     traineeName: v.string(),
     isDemo: v.boolean(),
+    // A pretend family word, so nobody types their real one.
+    word: v.optional(v.string()),
     currentCall: v.optional(v.id("calls")),
   }).index("by_code", ["code"]),
 
@@ -78,6 +83,9 @@ export default defineSchema({
     linesDelivered: v.number(),
     callerBusy: v.boolean(),
     verified: v.boolean(),
+    rang: v.optional(rang),
+    // The family word: did they ask for it, or give it away?
+    wordUse: v.optional(v.union(v.literal("asked"), v.literal("told"))),
     startedAt: v.number(),
     endedAt: v.optional(v.number()),
     outcome: v.optional(outcome),
@@ -88,10 +96,10 @@ export default defineSchema({
 
   messages: defineTable({
     callId: v.id("calls"),
-    role: v.union(v.literal("caller"), v.literal("trainee"), v.literal("family")),
+    role: v.union(v.literal("caller"), v.literal("trainee"), v.literal("family"), v.literal("desk")),
     text: v.string(),
     tactic: v.optional(tactic),
-    // Family whispers only.
+    // Who whispered, or which number was rung back.
     from: v.optional(v.string()),
     whisper: v.optional(whisper),
     clip: v.optional(v.id("_storage")),

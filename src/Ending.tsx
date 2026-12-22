@@ -1,5 +1,6 @@
 import { useQuery } from "convex/react";
 import { useEffect, useRef } from "react";
+import { remember } from "./memory";
 import { api } from "../convex/_generated/api";
 import type { Outcome } from "../drill/engine";
 import { ScoreDial } from "./Phone";
@@ -16,9 +17,15 @@ export function Ending({ room, call, me, outcome, again, took }: {
   const demo = useDemo();
   const used = [...new Set(call.messages.flatMap((m) => (m.tactic ? [m.tactic] : [])))];
   const score = call.decision === null ? null : call.decision + (call.review?.points ?? 0);
+  const desk = call.messages.find((m) => m.role === "desk");
   const waiting = !call.review && outcome !== "timeout";
   // Most first-time visitors only listen, and never learn that she would have listened to them.
   const silent = room.isDemo && outcome === "leaked" && !call.messages.some((m) => m.role === "family");
+
+  const mine = !!again;
+  useEffect(() => {
+    if (mine && call.review && score !== null) remember(room.traineeName, { score, missed: call.review.missed ?? [], at: Date.now() });
+  }, [mine, call.review, score, room.traineeName]);
 
   return (
     <section className="ending" data-outcome={outcome}>
@@ -26,8 +33,11 @@ export function Ending({ room, call, me, outcome, again, took }: {
         <div role="status">
           <h1>{title}</h1>
           <p>{body}</p>
+          {call.wordUse === "told" && <p>The family word was said out loud before the caller proved they knew it. Ask for it, and let them say it.</p>}
+          {call.wordUse === "asked" && <p>Asking for the family word was a good move. Only real family can answer.</p>}
           {silent && <p><strong>Nobody whispered to her.</strong> She does what her family tells her. Try again, and help her this time.</p>}
         </div>
+        {desk && <div className="desk"><h2>{desk.from}</h2><p>“{desk.text}”</p></div>}
         {silent && <button className="stop" onClick={demo.play} disabled={demo.busy}>{demo.busy ? "Connecting…" : "Help her this time"}</button>}
         {score !== null && (
           <div className="score">
@@ -116,7 +126,7 @@ export function Transcript({ call, trainee }: { call: Call; trainee: string }) {
     <ol ref={list} className="talk" tabIndex={0} aria-live="polite" aria-label="What was said">
       {call.messages.map((m) => (
         <li key={m.id} className={m.role}>
-          <span className="who">{m.role === "caller" ? call.caller : m.role === "trainee" ? trainee : `${m.from} whispered`}</span>
+          <span className="who">{m.role === "caller" ? call.caller : m.role === "trainee" ? trainee : m.role === "desk" ? `Rang back: ${m.from}` : `${m.from} whispered`}</span>
           <p>{m.text}</p>
           {m.tactic && <span className="trick">{TACTICS[m.tactic].name}</span>}
           {m.id === enough && <strong className="enough">The best moment to hang up was here.</strong>}

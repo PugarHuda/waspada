@@ -11,15 +11,15 @@
 - **Partner stack:** convex, firecrawl, mastra, assemblyai
 - **Convex features:** schema, indexes, realtime queries, mutations, actions, internal functions, scheduled functions, crons, file storage
 - **Auth:** none
-- **AI models:** qwen3.5-4b-32k-fast (AssemblyAI LLM Gateway), assemblyai-stt-3-7-realtime-agent, assemblyai-tts-1-1
+- **AI models:** qwen3.5-4b-32k-fast and gemma-4-31b (AssemblyAI LLM Gateway), assemblyai-stt-3-7-realtime-agent, assemblyai-tts-1-1
 - **Started:** 2026-12-22T05:17:10Z
-- **Last updated:** 2026-12-22T10:49:47Z
+- **Last updated:** 2026-12-22T19:55:18Z
 
 ## Partner evidence
 
 - **Convex:** live call state, family whispers, scheduled caller turns, presence, rate limits per family, daily cleanup (`convex/schema.ts`, `convex/calls.ts`, `convex/coach.ts`, `convex/model.ts`, `convex/rooms.ts`, `convex/crons.ts`, `convex/convex.config.ts`)
 - **Firecrawl:** reads the FTC phone-scam page daily, then each new warning in full to write a drill from (`convex/alerts.ts`, `convex/stories.ts`)
-- **Mastra:** one agent writes a drill from an FTC warning, another adds a live reaction to the caller's written line (`convex/stories.ts`, `convex/caller.ts`)
+- **Mastra:** one agent writes a drill from an FTC warning, a second refuses drafts that make no sense, and a third adds a live reaction to the caller's written line (`convex/stories.ts`, `drill/draft.ts`, `convex/caller.ts`)
 - **AssemblyAI:** text-to-speech for the caller's voice, streaming speech-to-text for spoken replies, and the LLM Gateway behind both Mastra agents (`convex/speech.ts`, `src/voice.ts`, `convex/caller.ts`)
 
 ## Log
@@ -29,12 +29,12 @@ Built the whole drill. One person takes the call, the family joins with a
 five-letter code, and anyone watching can cut the line for everyone. The phone
 cord on screen tightens as the caller pushes and snaps if the practice code gets
 out, including when it is spoken as words or split over two replies
-(`convex/engine.ts`, `convex/rooms.ts`, `src/Cord.tsx`).
+(`drill/engine.ts`, `convex/rooms.ts`, `src/Cord.tsx`).
 
 At first the AI reworded each scam line, and a small model changed the trick's
 meaning. Now it writes only a short reaction, plain code drops anything that asks
 or instructs, and the written line always follows
-(`convex/caller.ts`, `convex/engine.ts`).
+(`convex/caller.ts`, `drill/engine.ts`).
 
 Checked on a Convex dev deployment: a recorded voice reading the code came back
 from AssemblyAI as the right six digits, Firecrawl returned four current FTC
@@ -61,13 +61,13 @@ Some callers are now genuine, at least one in every four calls. After each call
 the person says whether it was real and names what a few lines were doing, for 40
 of the 100 points. The first version of those questions only appeared for scams,
 which gave the answer away, so honest calls now get them too
-(`convex/scenarios.ts`, `convex/scoring.ts`, `src/Ending.tsx`).
+(`drill/scenarios.ts`, `drill/scoring.ts`, `src/Ending.tsx`).
 
 Firecrawl now reads each new FTC warning in full and a Mastra agent writes a
 drill from it, one line per trick. Early drafts named a real agency and asked for
 money, so plain code refuses those lines, asks once more, then uses a written
 line. A warning that yields too few good lines makes no drill
-(`convex/stories.ts`, `convex/engine.ts`).
+(`convex/stories.ts`, `drill/engine.ts`).
 
 Voice and AI use are limited per family as well as overall. The backend was
 split so each file covers one job.
@@ -86,7 +86,7 @@ watcher, because the room updated before their new key was saved
 
 A trick someone misses is asked about again on their next call. The end screen
 can share the score and add monthly reminders to a calendar, and the phone now
-rings (`convex/scoring.ts`, `src/NextSteps.tsx`).
+rings (`drill/scoring.ts`, `src/NextSteps.tsx`).
 
 ### 2026-12-22 - harder to guess, easier to help
 One visitor played the demo without whispering once, and the code got out. Now
@@ -106,3 +106,36 @@ and shows no averages until five have finished (`convex/study.ts`,
 Browser runs found two faults: hanging up before the caller spoke scored 100, and
 on phones the highlighted whisper sat behind the red button. Both are fixed. The
 drill's rules moved to `drill/`, shared by the server and the page.
+
+### 2026-12-23 - ringing back
+"Hang up and ring back" was only ever advice. Now it can be done: the person
+picks one of three numbers and hears who answers. Their own number always tells
+the truth. The number that rang them, or the first one in a web search, may not.
+In the demo, Grandma Sari does it when told to, and the real bank says nobody
+rang (`drill/callback.ts`, `convex/model.ts`, `convex/demo.ts`).
+
+Each family has a pretend word. A real relative knows it, and a scammer tries to
+be told it. There is now an honest relative on a strange phone as well, so a
+worried niece isn't always a scam (`drill/engine.ts`, `drill/honest.ts`).
+
+Reading the FTC drills in full showed they were poor: a "law office" that said it
+was in trouble itself, and always the same code. A larger model now writes the
+whole call as one person, picks what the caller is after, and never writes the
+line that asks for it. A second agent refuses drafts that make no sense. Warnings
+about QR codes and text messages are skipped (`convex/stories.ts`,
+`drill/draft.ts`, `convex/alerts.ts`).
+
+Callers now fill a silence instead of waiting for ever, and people can talk over
+them. In a muted browser run, a recorded "No, stop right there" cut the caller
+off 3.9 seconds into a 7-second line (`convex/calls.ts`, `src/voice.ts`,
+`src/echo.ts`).
+
+Two faults fixed: saying "I've sent it" didn't count as sending it, and missed
+tricks were forgotten along with the drill after a day, so the monthly reminder
+led to a fresh start. They now stay in the person's own browser
+(`src/memory.ts`).
+
+The before-and-after test is now heard, not read, because the skill is for phone
+calls. Nobody had finished the earlier version, so no results were lost
+(`convex/study.ts`, `src/Study.tsx`). The README now credits ScamPilot, a study
+that had the idea of advising a scam's target first.

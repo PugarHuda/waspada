@@ -21,9 +21,9 @@ export function Study() {
         <h1>Could you tell?</h1>
         <p className="lead">Find out whether practising helps you spot a scam call.</p>
         <ol>
-          <li>Read six short calls and say which are scams.</li>
+          <li>Listen to six short calls and say which are scams.</li>
           <li>Take two practice calls.</li>
-          <li>Read six new ones, and see how you did.</li>
+          <li>Listen to six new ones, and see how you did.</li>
         </ol>
         <button className="primary large" onClick={start}>Start the test</button>
         <Problem text={error} />
@@ -45,7 +45,7 @@ export function Study() {
     );
   }
   if (!calls) return <Practise studyKey={key} drills={drills} needed={drillsNeeded} />;
-  return <Sorting key={calls[0]} studyKey={key} calls={calls} second={drills >= drillsNeeded} />;
+  return <Sorting key={calls[0].clip} studyKey={key} calls={calls} second={drills >= drillsNeeded} />;
 }
 
 const total = (m: Mark) => m.scams + m.genuine;
@@ -109,7 +109,7 @@ function Practise({ studyKey, drills, needed }: { studyKey: string; drills: numb
   );
 }
 
-function Sorting({ studyKey, calls, second }: { studyKey: string; calls: string[]; second: boolean }) {
+function Sorting({ studyKey, calls, second }: { studyKey: string; calls: Array<{ text: string; clip: string }>; second: boolean }) {
   const submit = useMutation(api.study.submit);
   const [said, setSaid] = useState<Array<boolean | undefined>>([]);
   const [error, setError] = useState("");
@@ -120,10 +120,15 @@ function Sorting({ studyKey, calls, second }: { studyKey: string; calls: string[
       submit({ key: studyKey, saidScam: said as boolean[] }).then(() => scrollTo(0, 0), (err) => setError(message(err)));
     }}>
       <h1>{second ? "Six new calls" : "Scam or genuine?"}</h1>
-      <p className="lead">Imagine each of these on your phone. Go with your first thought.</p>
-      {calls.map((text, i) => (
-        <fieldset key={text}>
-          <legend>“{text}”</legend>
+      <p className="lead">Play each one as if you had just picked up. Go with your first thought.</p>
+      {calls.map(({ text, clip }, i) => (
+        <fieldset key={clip}>
+          <legend>Call {i + 1}</legend>
+          <div className="heard">
+            <audio controls preload="none" src={`/test/${clip}.mp3`} aria-label={`Call ${i + 1}`}
+              onPlay={(e) => document.querySelectorAll("audio").forEach((a) => { if (a !== e.currentTarget) a.pause(); })} />
+            <details><summary>Read it instead</summary><p>“{text}”</p></details>
+          </div>
           <div className="picks">
             {([[true, "Scam"], [false, "Genuine"]] as const).map(([value, label]) => (
               <label key={label}><input type="radio" name={`call${i}`} checked={said[i] === value} onChange={() => setSaid(calls.map((_, n) => (n === i ? value : said[n])))} />{label}</label>

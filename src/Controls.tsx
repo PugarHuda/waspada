@@ -2,7 +2,8 @@ import { useAction, useMutation } from "convex/react";
 import { useEffect, useRef, useState } from "react";
 import { api } from "../convex/_generated/api";
 import { HELPS, type Whisper } from "../drill/coaching";
-import type { Trap } from "../drill/scenarios";
+import { numbers, type Rang } from "../drill/callback";
+import { FAMILY, type Trap } from "../drill/scenarios";
 import { Problem, message, type Call, type Room } from "./shared";
 import { listen, type Mic } from "./voice";
 
@@ -11,9 +12,9 @@ const REFUSE: Record<Trap, string> = {
   transfer: "Don’t send any money",
   remote: "Don’t let them in",
 };
-const whispers = (trap: Trap): Array<[Whisper, string]> => [
+const whispers = (trap: Trap, org: string): Array<[Whisper, string]> => [
   ["breathe", "Take a breath"],
-  ["ask_branch", "Ask which branch"],
+  ["ask_branch", org === FAMILY ? "Ask for the family word" : "Ask which branch"],
   ["call_back", "Ring them back yourself"],
   ["no_code", REFUSE[trap]],
   ["hang_up", "Hang up now"],
@@ -35,7 +36,7 @@ export function Coach({ call, code, me, trainee, guide }: { call: Call; code: st
     <>
       <section className="whispers" aria-labelledby="whisper">
         <h2 id="whisper">{hint ? `${trainee} needs you` : `Whisper to ${trainee}`}</h2>
-        <div>{whispers(call.trap).map(([id, label]) => (
+        <div>{whispers(call.trap, call.org).map(([id, label]) => (
           <button key={id} data-hint={id === hint} onClick={() => run(whisper({ code, name: me, whisper: id }))}>{label}</button>
         ))}</div>
         <p aria-live="polite">{said ? `${said.from === me ? "You" : said.from} whispered: “${said.text}”` : guide ? "Pick one before she answers. The caller can’t hear you." : "The caller can’t hear you."}</p>
@@ -69,13 +70,28 @@ function Screen({ call, giveIn }: { call: Call; giveIn: () => void }) {
   );
 }
 
-const QUICK = ["Who is this?", "What should I do?", "I’ll call them back myself", "No, I won’t do that"];
+const QUICK = ["Who is this?", "What’s our family word?", "What should I do?", "No, I won’t do that"];
+
+/** Three numbers, in an order that changes, so the right one has to be thought about. */
+function RingBack({ call, ring }: { call: Call; ring: (to: Rang) => void }) {
+  const names = numbers(call.org);
+  const order: Rang[] = ["own", "incoming", "search"];
+  const turn = call.attempt % 3;
+  return (
+    <details className="ringback">
+      <summary>Hang up and ring them back</summary>
+      <p>Which number would you use?</p>
+      {[...order.slice(turn), ...order.slice(0, turn)].map((to) => <button key={to} className="plain wide" onClick={() => ring(to)}>{names[to]}</button>)}
+    </details>
+  );
+}
 
 export function TraineeControls({ room, call, secret }: { room: Room; call: Call; secret: string }) {
   const args = { code: room.code, key: secret };
   const say = useMutation(api.calls.say);
   const hangUp = useMutation(api.calls.hangUp);
   const giveIn = useMutation(api.calls.giveIn);
+  const callBack = useMutation(api.calls.callBack);
   const [text, setText] = useState("");
   const [error, setError] = useState("");
   // A whisper stays up until the person has answered the caller.
@@ -94,6 +110,7 @@ export function TraineeControls({ room, call, secret }: { room: Room; call: Call
         </div>
       )}
       <Screen call={call} giveIn={() => giveIn(args).catch((e) => setError(message(e)))} />
+      {room.word && <p className="word">Your pretend family word is <strong>{room.word}</strong></p>}
       {room.voiceReady && <Microphone args={args} send={send} />}
       <form className="reply" onSubmit={(e) => { e.preventDefault(); send(text); setText(""); }}>
         <label htmlFor="reply">Your reply</label>
@@ -103,6 +120,7 @@ export function TraineeControls({ room, call, secret }: { room: Room; call: Call
         </div>
       </form>
       <div className="quick">{QUICK.map((q) => <button key={q} className="plain" onClick={() => send(q)}>{q}</button>)}</div>
+      <RingBack call={call} ring={(to) => callBack({ ...args, to }).catch((e) => setError(message(e)))} />
       <Problem text={error} />
       <div className="bar">
         <button className="stop wide" onClick={() => hangUp(args).catch((e) => setError(message(e)))}>Hang up</button>

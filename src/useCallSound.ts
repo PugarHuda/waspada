@@ -11,7 +11,7 @@ export function useCallSound({ call, isDemo, voiceReady }: Room, on: boolean, bl
   const [, retry] = useState(0);
   const live = !!call && !call.outcome;
   const ringing = live && call.messages.length === 0;
-  const mayTalk = live || (isDemo && !!call && call.outcome !== "stopped");
+  const mayTalk = live || (isDemo && !!call && call.outcome !== "stopped") || !!call?.rang;
 
   useEffect(() => { if (ringing && on) ring(); }, [ringing, on]);
 
@@ -22,7 +22,9 @@ export function useCallSound({ call, isDemo, voiceReady }: Room, on: boolean, bl
     if (!on || !mayTalk) hush();
     for (const line of lines) {
       if (handled.current.has(line.id)) continue;
-      const voiced = line.role === "caller" || isDemo;
+      const voiced = line.role !== "trainee" || isDemo;
+      // They have hung up, so the caller is cut off before the new person speaks.
+      if (line.role === "desk" && !isDemo && !waiting.current.has(line.id)) hush();
       if (voiced && on && mayTalk && !line.audio && voiceReady) {
         // The recording is usually a second or two behind the words. After that, the browser reads it.
         const since = waiting.current.get(line.id) ?? Date.now();

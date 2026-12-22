@@ -3,7 +3,7 @@ import type { Outcome } from "./engine";
 import type { Tactic } from "./scenarios";
 
 export type Whisper = "breathe" | "ask_branch" | "call_back" | "no_code" | "hang_up";
-type Said = { role: "caller" | "trainee" | "family"; tactic?: Tactic; whisper?: Whisper; from?: string };
+type Said = { role: "caller" | "trainee" | "family" | "desk"; tactic?: Tactic; whisper?: Whisper; from?: string };
 
 /** What helps against each trick, best first. */
 export const HELPS: Record<Tactic, Whisper[]> = {

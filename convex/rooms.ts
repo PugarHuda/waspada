@@ -37,6 +37,7 @@ export const view = query({
       isDemo: v.boolean(),
       isTrainee: v.boolean(),
       voiceReady: v.boolean(),
+      word: v.union(v.string(), v.null()),
       call: v.union(v.null(), callView),
       history: v.array(v.object({ attempt: v.number(), name: v.string(), score: v.union(v.number(), v.null()) })),
     }),
@@ -56,6 +57,7 @@ export const view = query({
       isDemo: room.isDemo,
       isTrainee,
       voiceReady: !!process.env.ASSEMBLYAI_API_KEY,
+      word: room.word ?? null,
       call: call && (await showCall(ctx, call, messages, isTrainee, room.isDemo)),
       history: calls.reverse().filter((c) => c.outcome).map((c) => ({
         attempt: c.attempt,

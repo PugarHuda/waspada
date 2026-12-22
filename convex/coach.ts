@@ -5,11 +5,12 @@ import { grade, quiz } from "../drill/scoring";
 import { cleanName, endCall, liveCall, recentMessages, roomByCode } from "./model";
 import { pick, whisper } from "./schema";
 import type { Whisper } from "../drill/coaching";
-import type { Trap } from "../drill/scenarios";
+import { FAMILY, type Trap } from "../drill/scenarios";
 
 // Fixed wording: a stranger who guesses a room code can't write to someone's grandmother.
 const WHISPERS: Record<Exclude<Whisper, "no_code">, string> = {
   breathe: "Take a breath. You have time.",
+  // With someone who says they are a relative, the same whisper asks for the family word.
   ask_branch: "Ask which branch they are calling from.",
   call_back: "Say you'll ring them back on a number you already have.",
   hang_up: "Hang up now.",
@@ -34,7 +35,9 @@ export const send = mutation({
     if (recent.filter((m) => m.role === "family").length >= 12) throw new ConvexError("That's enough whispers for one call.");
     await ctx.db.insert("messages", {
       callId: call._id, role: "family", from: cleanName(name, "Family"), whisper,
-      text: whisper === "no_code" ? REFUSE[call.trap ?? "code"] : WHISPERS[whisper],
+      text: whisper === "no_code" ? REFUSE[call.trap ?? "code"]
+        : whisper === "ask_branch" && call.script.org === FAMILY ? "Ask them for the family word."
+        : WHISPERS[whisper],
     });
     return null;
   },

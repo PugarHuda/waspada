@@ -4,7 +4,7 @@ import type { Doc } from "./_generated/dataModel";
 import { internalQuery, type QueryCtx } from "./_generated/server";
 import { recentMessages } from "./model";
 import { coaching } from "../drill/coaching";
-import { outcome, pick, review, source, tactic, trap } from "./schema";
+import { outcome, pick, review, rang, source, tactic, trap } from "./schema";
 import { pressure, quiz } from "../drill/scoring";
 
 export const callView = v.object({
@@ -20,6 +20,8 @@ export const callView = v.object({
   decision: v.union(v.number(), v.null()),
   review: v.union(review, v.null()),
   stoppedBy: v.union(v.string(), v.null()),
+  rang: v.union(rang, v.null()),
+  wordUse: v.union(v.literal("asked"), v.literal("told"), v.null()),
   seconds: v.union(v.number(), v.null()),
   // Withheld until the questions are answered.
   genuine: v.union(v.boolean(), v.null()),
@@ -35,7 +37,7 @@ export const callView = v.object({
   messages: v.array(
     v.object({
       id: v.id("messages"),
-      role: v.union(v.literal("caller"), v.literal("trainee"), v.literal("family")),
+      role: v.union(v.literal("caller"), v.literal("trainee"), v.literal("family"), v.literal("desk")),
       text: v.string(),
       from: v.union(v.string(), v.null()),
       audio: v.union(v.string(), v.null()),
@@ -64,6 +66,8 @@ export async function showCall(ctx: QueryCtx, call: Doc<"calls">, messages: Doc<
     decision: call.decision ?? null,
     review: call.review ?? null,
     stoppedBy: call.stoppedBy ?? null,
+    rang: call.rang ?? null,
+    wordUse: call.wordUse ?? null,
     seconds: call.endedAt ? Math.round((call.endedAt - call.startedAt) / 1000) : null,
     genuine: revealed ? script.genuine : null,
     source: revealed ? (script.source ?? null) : null,
@@ -74,7 +78,7 @@ export async function showCall(ctx: QueryCtx, call: Doc<"calls">, messages: Doc<
     messages: await Promise.all(messages.map(async (m) => ({
       id: m._id, role: m.role, text: m.text, from: m.from ?? null, tactic: labels ? (m.tactic ?? null) : null,
       // The demo's last words are still being spoken when the call ends.
-      audio: m.clip && (!how || isDemo) ? await ctx.storage.getUrl(m.clip) : null,
+      audio: m.clip && (!how || isDemo || m.role === "desk") ? await ctx.storage.getUrl(m.clip) : null,
     }))),
   };
 }

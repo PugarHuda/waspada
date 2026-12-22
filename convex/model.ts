@@ -5,8 +5,10 @@ import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { CALL_LIMIT_MS, type Outcome } from "../drill/engine";
 import { limits } from "./limits";
-import { NAMES, SCRIPTS, recast, storyId, type Script, type Trap } from "../drill/scenarios";
+import { numbers, pickUp, type Rang } from "../drill/callback";
+import { NAMES, SCRIPTS, WORDS, recast, storyId, type Script, type Tactic, type Trap } from "../drill/scenarios";
 import { decision } from "../drill/scoring";
+import { voiceLine } from "./speech";
 
 const LETTERS = "ABCDEFGHJKMNPQRSTUVWXYZ";
 
@@ -41,7 +43,7 @@ export async function insertRoom(ctx: MutationCtx, traineeName: string, isDemo: 
     code = Array.from({ length: 5 }, () => LETTERS[randomInt(LETTERS.length)]).join("");
   } while (await roomByCode(ctx, code));
   const traineeKey = crypto.randomUUID();
-  const roomId = await ctx.db.insert("rooms", { code, traineeKey, traineeName, isDemo });
+  const roomId = await ctx.db.insert("rooms", { code, traineeKey, traineeName, isDemo, word: WORDS[randomInt(WORDS.length)] });
   return { roomId, code, traineeKey };
 }
 
@@ -57,7 +59,7 @@ async function pickScript(ctx: MutationCtx, heard: Script[]): Promise<Script> {
   return recast(options[randomInt(options.length)], NAMES[randomInt(NAMES.length)]);
 }
 
-export async function startCall(ctx: MutationCtx, room: Doc<"rooms">) {
+export async function startCall(ctx: MutationCtx, room: Doc<"rooms">, lastMissed?: Tactic[]) {
   const before = await ctx.db.query("calls").withIndex("by_room", (q) => q.eq("roomId", room._id)).order("desc").take(20);
   const script = await pickScript(ctx, before.map((c) => c.script));
   const traps: Trap[] = ["code", "transfer", "remote"];
@@ -66,7 +68,7 @@ export async function startCall(ctx: MutationCtx, room: Doc<"rooms">) {
     attempt: (before[0]?.attempt ?? 0) + 1,
     trainee: room.traineeName,
     // What they missed last time comes up again in the questions.
-    focus: before.find((c) => c.trainee === room.traineeName)?.review?.missed,
+    focus: before.find((c) => c.trainee === room.traineeName)?.review?.missed ?? lastMissed,
     script,
     trap: script.genuine ? traps[randomInt(3)] : (script.trap ?? "code"),
     practiceCode: String(100000 + randomInt(900000)),
@@ -86,9 +88,19 @@ export async function endCall(ctx: MutationCtx, call: Doc<"calls">, ending: Outc
   const how = call.linesDelivered === 0 ? "timeout" : ending;
   await ctx.db.patch(call._id, {
     outcome: how,
-    decision: decision(how, call.script, call.linesDelivered, call.verified),
+    decision: decision(how, call.script, call.linesDelivered, call.verified, call.rang),
     endedAt: Date.now(),
     callerBusy: false,
     stoppedBy,
   });
+}
+
+/** Ends the call and rings back. The caller doesn't choose who answers: the number does. */
+export async function ringBack(ctx: MutationCtx, call: Doc<"calls">, to: Rang) {
+  if (call.linesDelivered === 0) return endCall(ctx, call, "hung_up");
+  await ctx.db.patch(call._id, { rang: to });
+  await endCall(ctx, { ...call, rang: to }, "hung_up");
+  const { speaker, text } = pickUp(call.script, to);
+  const messageId = await ctx.db.insert("messages", { callId: call._id, role: "desk", from: numbers(call.script.org)[to], text });
+  await voiceLine(ctx, messageId, call.roomId, speaker, text);
 }

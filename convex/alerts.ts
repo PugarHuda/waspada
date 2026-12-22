@@ -5,15 +5,17 @@ import { internalAction, internalMutation, internalQuery, query } from "./_gener
 import { script, source } from "./schema";
 
 const ABOUT_CALLS = /scam|impersonat|caller|phone|text|code|bank|fake|pretend|fraud|imposter/i;
+// Scams that never ring anyone make no sense as a call.
+const NOT_CALLS = /QR code|\btext scams?\b/i;
 
 /** Pulls alert links out of the scraped page. Only FTC alert pages get through. */
 export function parseAlerts(markdown: string): Array<{ title: string; url: string }> {
   const found = new Map<string, string>();
   const link = /(?<!!)\[([^\]\n]{12,160})\]\((https:\/\/consumer\.ftc\.gov\/consumer-alerts\/\d{4}\/[^)\s"]+)/g;
   for (const [, title, url] of markdown.matchAll(link)) {
-    if (ABOUT_CALLS.test(title) && !found.has(url)) found.set(url, title.replace(/[*_\\]/g, "").trim());
+    if (ABOUT_CALLS.test(title) && !NOT_CALLS.test(title) && !found.has(url)) found.set(url, title.replace(/[*_\\]/g, "").trim());
   }
-  return [...found].slice(0, 4).map(([url, title]) => ({ title, url }));
+  return [...found].slice(0, 8).map(([url, title]) => ({ title, url }));
 }
 
 /** Reads one page as markdown with Firecrawl. */
@@ -66,6 +68,16 @@ export const saveStory = internalMutation({
     const old = await ctx.db.query("stories").withIndex("by_url", (q) => q.eq("url", url)).first();
     if (old) await ctx.db.patch(old._id, { script });
     else await ctx.db.insert("stories", { url, script });
+    return null;
+  },
+});
+
+export const dropStory = internalMutation({
+  args: { url: v.string() },
+  returns: v.null(),
+  handler: async (ctx, { url }) => {
+    const old = await ctx.db.query("stories").withIndex("by_url", (q) => q.eq("url", url)).first();
+    if (old) await ctx.db.delete(old._id);
     return null;
   },
 });

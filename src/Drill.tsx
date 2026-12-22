@@ -6,6 +6,7 @@ import { Coach, TraineeControls } from "./Controls";
 import { Cord } from "./Cord";
 import { Ending, Transcript } from "./Ending";
 import { Problem, TACTICS, go, keyFor, type Room } from "./shared";
+import { forget, recall } from "./memory";
 import { useCallSound } from "./useCallSound";
 import { unlock } from "./voice";
 
@@ -59,7 +60,7 @@ function Drill({ room, secret, me, rename, took }: {
 
   const begin = () => {
     unlock();
-    if (secret) void start({ code, key: secret });
+    if (secret) void start({ code, key: secret, missed: recall(room.traineeName)?.missed });
   };
 
   if (!call) return <Lobby room={room} watchers={watchers} me={me} rename={rename} begin={begin} />;
@@ -109,8 +110,10 @@ function Lobby({ room, watchers, me, rename, begin }: { room: Room; watchers: st
           <ol>
             <li>Send the family code to anyone who should watch.</li>
             <li>Someone will call. They may be after the made-up code or money on your screen, or they may be honest. You decide.</li>
-            <li>Your family can whisper to you. Hang up whenever you like.</li>
+            <li>Your family can whisper to you. Hang up whenever you like, or ring back on a number you trust.</li>
           </ol>
+          {room.word && <p>If a caller says they’re family, ask for the family word. Today it’s a pretend one: <strong className="the-word">{room.word}</strong>. Keep your real one to yourselves.</p>}
+          <LastTime name={room.traineeName} />
           <Invite code={room.code} big />
         </>
       ) : (
@@ -123,6 +126,17 @@ function Lobby({ room, watchers, me, rename, begin }: { room: Room; watchers: st
       <p aria-live="polite">{watchers.length ? `Watching: ${watchers.join(", ")}` : "Nobody is watching yet. You can still start."}</p>
       {room.isTrainee && <button className="primary large" onClick={begin}>Answer the call</button>}
     </section>
+  );
+}
+
+function LastTime({ name }: { name: string }) {
+  const [last, setLast] = useState(() => recall(name));
+  if (!last) return null;
+  return (
+    <p>
+      Last time {name} scored <strong>{last.score} of 100</strong>{last.missed.length > 0 && <>, and missed {last.missed.map((t) => `“${TACTICS[t]?.name}”`).join(" and ")}. We’ll ask about that again</>}.{" "}
+      <button className="link" onClick={() => { forget(name); setLast(null); }}>Forget this</button>
+    </p>
   );
 }
 

@@ -12,6 +12,16 @@ export function verdict(name: string, call: Call, outcome: Outcome, me: string):
   const honest = call.genuine === true;
   switch (outcome) {
     case "hung_up":
+      if (call.rang) {
+        return {
+          title: `${name} hung up and rang back`,
+          body: {
+            own: "This is the surest way to find out who rang. The number was theirs already, so no caller could fake it.",
+            incoming: "Hanging up was right. But the number on the screen can be faked, and ringing it can lead straight back to the same people.",
+            search: "Hanging up was right. But the first number in a search, or in a new message, can belong to a scammer too. Use one you already had.",
+          }[call.rang],
+        };
+      }
       return {
         title: `${name} hung up`,
         body: honest ? "Nothing is lost. An honest caller won’t mind being rung back on a number you already have."

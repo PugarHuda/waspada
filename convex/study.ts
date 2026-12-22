@@ -13,7 +13,7 @@ const ENOUGH_PEOPLE = 5;
 const byKey = (ctx: QueryCtx, key: string) => ctx.db.query("studies").withIndex("by_key", (q) => q.eq("key", key)).unique();
 
 /** Which half comes first is random, so a harder half can't pass for progress. */
-const half = (study: Doc<"studies">) => HALVES[study.before ? (study.first === "A" ? "B" : "A") : study.first];
+const letter = (study: Doc<"studies">) => (study.before ? (study.first === "A" ? "B" : "A") : study.first);
 
 async function drillsDone(ctx: QueryCtx, study: Doc<"studies">) {
   if (!study.roomId) return 0;
@@ -37,7 +37,7 @@ export const progress = query({
   returns: v.union(
     v.null(),
     v.object({
-      calls: v.union(v.null(), v.array(v.string())),
+      calls: v.union(v.null(), v.array(v.object({ text: v.string(), clip: v.string() }))),
       drills: v.number(), drillsNeeded: v.number(),
       before: v.union(mark, v.null()), after: v.union(mark, v.null()),
     }),
@@ -48,7 +48,7 @@ export const progress = query({
     const drills = await drillsDone(ctx, study);
     const answering = !study.after && (!study.before || drills >= DRILLS_NEEDED);
     return {
-      calls: answering ? half(study).map((e) => e.text) : null,
+      calls: answering ? HALVES[letter(study)].map((e, i) => ({ text: e.text, clip: `${letter(study)}${i + 1}` })) : null,
       drills, drillsNeeded: DRILLS_NEEDED,
       // The first score stays hidden until the end, so it can't steer the practice.
       before: study.after ? study.before! : null,
@@ -63,7 +63,7 @@ export const submit = mutation({
   handler: async (ctx, { key, saidScam }) => {
     const study = await byKey(ctx, key);
     if (!study || study.after) return null;
-    const excerpts = half(study);
+    const excerpts = HALVES[letter(study)];
     if (saidScam.length !== excerpts.length) throw new ConvexError("Answer all six first.");
     if (study.before && (await drillsDone(ctx, study)) < DRILLS_NEEDED) throw new ConvexError("Take your practice calls first.");
     await ctx.db.patch(study._id, { [study.before ? "after" : "before"]: score(excerpts, saidScam) });

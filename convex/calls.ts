@@ -5,12 +5,16 @@ import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import { internalMutation, mutation, type MutationCtx } from "./_generated/server";
 import { DEMO_NAME } from "./demo";
-import { callerLine, hear, intentOf } from "../drill/engine";
+import { callerLine, gaveIn, hear, intentOf, nudge, wordUse } from "../drill/engine";
+import { FAMILY } from "../drill/scenarios";
 import { limits } from "./limits";
-import { endCall, liveCall, recentMessages, requireTrainee, startCall } from "./model";
+import { endCall, liveCall, recentMessages, requireTrainee, ringBack, startCall } from "./model";
+import { rang, tactic } from "./schema";
 import { voiceLine } from "./speech";
 
 export const MAX_MESSAGES = 70;
+/** How long a silence lasts before the caller fills it. Long enough to type a reply. */
+const QUIET_MS = 20_000;
 
 export async function traineeSays(ctx: MutationCtx, call: Doc<"calls">, raw: string, scripted: boolean) {
   const { text, heard, leaked } = hear(raw.trim().slice(0, 400), call.practiceCode, call.heard);
@@ -20,9 +24,13 @@ export async function traineeSays(ctx: MutationCtx, call: Doc<"calls">, raw: str
   const talking = scripted ? await voiceLine(ctx, messageId, call.roomId, DEMO_NAME, text) : 0;
 
   const intent = intentOf(text);
-  const now = { ...call, heard, verified: call.verified || intent === "verify" };
-  await ctx.db.patch(call._id, { heard, verified: now.verified });
-  if (leaked) return endCall(ctx, now, "leaked");
+  const word = wordUse(text, (await ctx.db.get(call.roomId))?.word);
+  const relative = call.script.org === FAMILY;
+  // Giving the word away proves nothing, and asking for it afterwards is too late.
+  const used = relative && call.wordUse !== "told" ? (word ?? call.wordUse) : call.wordUse;
+  const now = { ...call, heard, wordUse: used, verified: call.verified || intent === "verify" || (relative && used === "asked") };
+  await ctx.db.patch(call._id, { heard, wordUse: used, verified: now.verified });
+  if (leaked || gaveIn(text, call.trap ?? "code")) return endCall(ctx, now, "leaked");
   if (intent === "hangup") return endCall(ctx, now, "hung_up");
   // The caller is already answering, so this was heard but gets no extra reply.
   if (call.callerBusy) return;
@@ -30,8 +38,9 @@ export async function traineeSays(ctx: MutationCtx, call: Doc<"calls">, raw: str
   const index = call.linesDelivered;
   if (index >= call.script.lines.length) return endCall(ctx, now, "survived");
   await ctx.db.patch(call._id, { callerBusy: true });
+  // Refusing and checking have written answers, which push back better than the AI does.
   const useAi =
-    !scripted && !call.script.genuine && index > 0 && !!process.env.ASSEMBLYAI_API_KEY &&
+    intent !== "refuse" && intent !== "verify" && !scripted && !word && !call.script.genuine && index > 0 && !!process.env.ASSEMBLYAI_API_KEY &&
     (await limits.limit(ctx, "aiLinePerRoom", { key: call.roomId })).ok &&
     (await limits.limit(ctx, "aiLine")).ok;
   if (useAi) await ctx.scheduler.runAfter(0, internal.caller.speak, { callId: call._id, index });
@@ -42,11 +51,12 @@ export async function traineeSays(ctx: MutationCtx, call: Doc<"calls">, raw: str
 const asTrainee = { code: v.string(), key: v.string() };
 
 export const start = mutation({
-  args: asTrainee,
+  // Drills are deleted after a day, so the browser remembers what was missed and hands it back.
+  args: { ...asTrainee, missed: v.optional(v.array(tactic)) },
   returns: v.null(),
-  handler: async (ctx, { code, key }) => {
+  handler: async (ctx, { code, key, missed }) => {
     const room = await requireTrainee(ctx, code, key);
-    if (!(await liveCall(ctx, room))) await startCall(ctx, room);
+    if (!(await liveCall(ctx, room))) await startCall(ctx, room, missed?.slice(0, 6));
     return null;
   },
 });
@@ -71,6 +81,17 @@ export const hangUp = mutation({
   },
 });
 
+/** Hang up, then ring back on a number they pick. */
+export const callBack = mutation({
+  args: { ...asTrainee, to: rang },
+  returns: v.null(),
+  handler: async (ctx, { code, key, to }) => {
+    const call = await liveCall(ctx, await requireTrainee(ctx, code, key));
+    if (call) await ringBack(ctx, call, to);
+    return null;
+  },
+});
+
 /** The other way to lose: pressing send, or letting the caller in. */
 export const giveIn = mutation({
   args: asTrainee,
@@ -91,8 +112,11 @@ export const deliver = internalMutation({
   handler: async (ctx, { callId, index, reaction }) => {
     const call = await ctx.db.get(callId);
     if (!call || call.outcome || call.linesDelivered !== index) return null;
-    const said = (await recentMessages(ctx, callId, 20)).find((m) => m.role === "trainee")?.text ?? "";
-    const text = callerLine(call.script, index, said, reaction);
+    // After a silence there is nothing to react to.
+    const newest = (await recentMessages(ctx, callId, 20)).find((m) => m.role !== "family");
+    const said = newest?.role === "trainee" ? newest.text : "";
+    const room = await ctx.db.get(call.roomId);
+    const text = callerLine(call.script, index, said, reaction, room?.word);
     const messageId = await ctx.db.insert("messages", {
       callId,
       role: "caller",
@@ -102,7 +126,32 @@ export const deliver = internalMutation({
     await ctx.db.patch(callId, { linesDelivered: index + 1, callerBusy: false });
     const talking = await voiceLine(ctx, messageId, call.roomId, call.script.caller, text);
     // Grandma Sari waits for the caller to finish, then thinks for a moment.
-    if ((await ctx.db.get(call.roomId))?.isDemo) await ctx.scheduler.runAfter(talking + 1500, internal.demo.turn, { callId });
+    if (room?.isDemo) await ctx.scheduler.runAfter(talking + 1500, internal.demo.turn, { callId });
+    else await ctx.scheduler.runAfter(talking + QUIET_MS, internal.calls.quiet, { callId, index: index + 1, after: messageId });
+    return null;
+  },
+});
+
+/** Runs a while after a caller's line. If nobody has spoken since, they ask once, then carry on by themselves. */
+export const quiet = internalMutation({
+  args: { callId: v.id("calls"), index: v.number(), after: v.id("messages"), asked: v.optional(v.boolean()) },
+  returns: v.null(),
+  handler: async (ctx, { callId, index, after, asked }) => {
+    const call = await ctx.db.get(callId);
+    if (!call || call.outcome || call.callerBusy || call.linesDelivered !== index) return null;
+    const recent = await recentMessages(ctx, callId, MAX_MESSAGES);
+    if (recent.find((m) => m.role !== "family")?._id !== after) return null;
+    if (index >= call.script.lines.length) { await endCall(ctx, call, "survived"); return null; }
+    const line = nudge(call.script.genuine);
+    // Once per call. After that, a silence just brings the next line.
+    if (asked || recent.some((m) => m.text === line.text)) {
+      await ctx.db.patch(callId, { callerBusy: true });
+      await ctx.scheduler.runAfter(0, internal.calls.deliver, { callId, index });
+      return null;
+    }
+    const messageId = await ctx.db.insert("messages", { callId, role: "caller", ...line });
+    const talking = await voiceLine(ctx, messageId, call.roomId, call.script.caller, line.text);
+    await ctx.scheduler.runAfter(talking + QUIET_MS / 2, internal.calls.quiet, { callId, index, after: messageId, asked: true });
     return null;
   },
 });

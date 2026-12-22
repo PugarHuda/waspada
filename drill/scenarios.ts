@@ -4,6 +4,8 @@ import { SCAMS } from "./scams";
 export type Tactic = "authority" | "fear" | "urgency" | "isolation" | "secret" | "comfort";
 /** What the caller is after. Each one has its own way of losing. */
 export type Trap = "code" | "transfer" | "remote";
+/** The org of a caller who says they are a relative. They can be asked for the family word. */
+export const FAMILY = "your family";
 /** A line with no tactic is honest: only genuine callers have those. */
 export type Line = { tactic?: Tactic; text: string };
 export type Script = {
@@ -27,6 +29,9 @@ export const recast = (script: Script, name: string): Script => ({
   caller: name,
   lines: script.lines.map((l) => ({ ...l, text: l.text.replaceAll(script.caller, name) })),
 });
+
+/** Pretend words, one per room, so nobody types their real one. */
+export const WORDS = ["lantern", "papaya", "teapot", "marigold", "tambourine", "pancake"];
 
 /** The same story keeps the same id whoever is calling. */
 export const storyId = (s: Script) => s.lines.map((l) => l.text.replaceAll(s.caller, "")).join("|");

@@ -1,5 +1,6 @@
 // Up to 100 points: 60 for what happened on the call, 40 for understanding it afterwards.
 import type { Outcome } from "./engine";
+import type { Rang } from "./callback";
 import type { Script, Tactic } from "./scenarios";
 
 /** 0 to 1: how hard the caller is pushing. Drives the cord and the colour of the page. */
@@ -9,12 +10,14 @@ export const DECISION_MAX = 60;
 export const SPOTTING_MAX = 40;
 
 /** Up to 60 points for what happened on the call. */
-export function decision(outcome: Outcome, script: Script, linesDelivered: number, verified: boolean): number | undefined {
+export function decision(outcome: Outcome, script: Script, linesDelivered: number, verified: boolean, rang?: Rang): number | undefined {
   if (outcome === "timeout") return undefined;
   if (outcome === "leaked") return 6;
+  // A number that came with the call, or from an advert, can lead straight back to the scammer.
+  if (rang && rang !== "own") return 36;
   // Hanging up on an honest caller is safe, and saying you'll ring back makes it exactly right.
-  if (script.genuine) return { survived: 60, hung_up: verified ? 60 : 42, stopped: 30 }[outcome];
-  const bonus = verified ? 3 : 0;
+  if (script.genuine) return { survived: 60, hung_up: verified || rang ? 60 : 42, stopped: 30 }[outcome];
+  const bonus = rang ? 9 : verified ? 3 : 0;
   if (outcome === "stopped") return 27 + bonus;
   if (outcome === "survived") return 33 + bonus;
   return Math.min(DECISION_MAX, Math.max(39, 60 - 3 * Math.max(0, linesDelivered - 2)) + bonus);
