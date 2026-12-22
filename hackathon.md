@@ -2,7 +2,7 @@
 
 - **Project:** Waspada
 - **Event:** Build Break
-- **What it does:** Families practise scam calls together: a pretend scammer calls one person on a web page while the others watch live, see each trick named, and can cut the line.
+- **What it does:** Families practise scam calls together: a pretend caller rings one person on a web page while the others watch live, see each trick named, whisper what to do, and can cut the line. Some callers are genuine.
 - **Live app:** https://quirky-porpoise-190.convex.site
 - **Repo:** https://github.com/PugarHuda/waspada
 - **Frontend:** Convex static hosting
@@ -13,14 +13,14 @@
 - **Auth:** none
 - **AI models:** qwen3.5-4b-32k-fast (AssemblyAI LLM Gateway), assemblyai-stt-3-7-realtime-agent
 - **Started:** 2026-12-22T05:17:10Z
-- **Last updated:** 2026-12-22T05:47:17Z
+- **Last updated:** 2026-12-22T06:46:18Z
 
 ## Partner evidence
 
-- **Convex:** live call state, scheduled caller turns, presence, rate limits, daily cleanup (`convex/schema.ts`, `convex/rooms.ts`, `convex/crons.ts`, `convex/convex.config.ts`)
-- **Firecrawl:** reads the FTC phone-scam page daily for current warnings (`convex/alerts.ts`, `convex/alertParser.ts`)
-- **Mastra:** agent that adds a live reaction to the caller's written line (`convex/caller.ts`)
-- **AssemblyAI:** streaming speech-to-text for spoken replies, and the LLM Gateway behind the Mastra agent (`convex/voice.ts`, `src/voice.ts`, `convex/caller.ts`)
+- **Convex:** live call state, family whispers, scheduled caller turns, presence, rate limits per family, daily cleanup (`convex/schema.ts`, `convex/calls.ts`, `convex/coach.ts`, `convex/model.ts`, `convex/rooms.ts`, `convex/crons.ts`, `convex/convex.config.ts`)
+- **Firecrawl:** reads the FTC phone-scam page daily, then each new warning in full to write a drill from (`convex/alerts.ts`, `convex/stories.ts`)
+- **Mastra:** one agent writes a drill from an FTC warning, another adds a live reaction to the caller's written line (`convex/stories.ts`, `convex/caller.ts`)
+- **AssemblyAI:** streaming speech-to-text for spoken replies, and the LLM Gateway behind both Mastra agents (`convex/voice.ts`, `src/voice.ts`, `convex/caller.ts`)
 
 ## Log
 
@@ -51,3 +51,23 @@ with a one-line answer to it, and the page warms in colour as the caller pushes.
 Scores are read off the rotary dial. On phones, "Cut the line" and "Hang up"
 stay under the thumb, and the family link opens the phone's own share sheet
 (`src/Phone.tsx`, `src/Cord.tsx`, `src/App.tsx`, `src/styles.css`).
+
+### 2026-12-22 - the family coaches
+Watching became helping. The family can whisper five fixed hints to the person
+on the phone, and in the demo Grandma Sari does what she is told
+(`convex/coach.ts`, `src/Drill.tsx`).
+
+Some callers are now genuine, at least one in every four calls. After each call
+the person says whether it was real and names what a few lines were doing, for 40
+of the 100 points. The first version of those questions only appeared for scams,
+which gave the answer away, so honest calls now get them too
+(`convex/scenarios.ts`, `convex/scoring.ts`, `src/Ending.tsx`).
+
+Firecrawl now reads each new FTC warning in full and a Mastra agent writes a
+drill from it, one line per trick. Early drafts named a real agency and asked for
+money, so plain code refuses those lines, asks once more, then uses a written
+line. A warning that yields too few good lines makes no drill
+(`convex/stories.ts`, `convex/engine.ts`).
+
+Voice and AI use are limited per family as well as overall. The backend was
+split so each file covers one job.

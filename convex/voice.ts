@@ -1,7 +1,7 @@
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
-import { action } from "./_generated/server";
-import { limits } from "./limits";
+import { action, internalQuery } from "./_generated/server";
+import { limits, requireTrainee } from "./model";
 
 /** A one-minute AssemblyAI token, so the API key never reaches the browser. */
 export const token = action({
@@ -10,8 +10,9 @@ export const token = action({
   handler: async (ctx, args) => {
     const apiKey = process.env.ASSEMBLYAI_API_KEY;
     if (!apiKey) return null;
-    await ctx.runQuery(internal.rooms.canUseVoice, args);
-    if (!(await limits.limit(ctx, "voiceToken")).ok) return null;
+    const roomId = await ctx.runQuery(internal.voice.canUse, args);
+    if (!(await limits.limit(ctx, "voicePerRoom", { key: roomId })).ok) return null;
+    if (!(await limits.limit(ctx, "voice")).ok) return null;
     const res = await fetch("https://token.assemblyai.com/v1/token", {
       method: "POST",
       headers: { Authorization: apiKey, "Content-Type": "application/json" },
@@ -23,4 +24,10 @@ export const token = action({
     }
     return ((await res.json()) as { token: string }).token;
   },
+});
+
+export const canUse = internalQuery({
+  args: { code: v.string(), key: v.string() },
+  returns: v.id("rooms"),
+  handler: async (ctx, { code, key }) => (await requireTrainee(ctx, code, key))._id,
 });

@@ -10,6 +10,9 @@ export const tactic = v.union(
   v.literal("comfort"),
 );
 
+/** An answer to "what is the caller doing here?" */
+export const pick = v.union(tactic, v.literal("none"));
+
 export const outcome = v.union(
   v.literal("hung_up"),
   v.literal("stopped"),
@@ -17,6 +20,27 @@ export const outcome = v.union(
   v.literal("leaked"),
   v.literal("timeout"),
 );
+
+export const source = v.object({ title: v.string(), url: v.string() });
+
+export const script = v.object({
+  caller: v.string(),
+  org: v.string(),
+  genuine: v.boolean(),
+  lines: v.array(v.object({ tactic: v.optional(tactic), text: v.string() })),
+  source: v.optional(source),
+});
+
+/** What a watching relative can whisper to the person on the phone. */
+export const whisper = v.union(
+  v.literal("breathe"),
+  v.literal("ask_branch"),
+  v.literal("call_back"),
+  v.literal("no_code"),
+  v.literal("hang_up"),
+);
+
+export const review = v.object({ saidGenuine: v.boolean(), right: v.number(), total: v.number(), points: v.number() });
 
 export default defineSchema({
   rooms: defineTable({
@@ -31,7 +55,8 @@ export default defineSchema({
   calls: defineTable({
     roomId: v.id("rooms"),
     attempt: v.number(),
-    scenario: v.string(),
+    // A copy, so a story refreshed overnight can't change a call in progress.
+    script,
     practiceCode: v.string(),
     // Digits of the practice code heard so far. Other numbers are never kept.
     heard: v.string(),
@@ -41,15 +66,19 @@ export default defineSchema({
     startedAt: v.number(),
     endedAt: v.optional(v.number()),
     outcome: v.optional(outcome),
-    score: v.optional(v.number()),
+    decision: v.optional(v.number()),
+    review: v.optional(review),
     stoppedBy: v.optional(v.string()),
   }).index("by_room", ["roomId", "attempt"]),
 
   messages: defineTable({
     callId: v.id("calls"),
-    role: v.union(v.literal("caller"), v.literal("trainee")),
+    role: v.union(v.literal("caller"), v.literal("trainee"), v.literal("family")),
     text: v.string(),
     tactic: v.optional(tactic),
+    // Family whispers only.
+    from: v.optional(v.string()),
+    whisper: v.optional(whisper),
   }).index("by_call", ["callId"]),
 
   alerts: defineTable({
@@ -57,4 +86,7 @@ export default defineSchema({
     url: v.string(),
     fetchedAt: v.number(),
   }),
+
+  // Drills written from real FTC warnings, one per alert.
+  stories: defineTable({ url: v.string(), script }).index("by_url", ["url"]),
 });

@@ -1,52 +1,31 @@
-// The rules of a drill. Pure code: the AI may reword a line, but it never decides
-// the tactic, the score, or whether the code leaked.
+// The rules of a drill. Pure code: the AI may add a reaction or draft a story, but it
+// never decides the tactic, the score, or whether the code leaked.
+import type { Script, Tactic } from "./scenarios";
 
-export type Tactic = "authority" | "fear" | "urgency" | "isolation" | "secret" | "comfort";
 export type Outcome = "hung_up" | "stopped" | "survived" | "leaked" | "timeout";
 export type Intent = "hangup" | "verify" | "refuse" | "question" | "other";
-export type Line = { tactic: Tactic; text: string };
-export type Scenario = { caller: string; org: string; lines: Line[] };
 
 export const CALL_LIMIT_MS = 4 * 60 * 1000;
 
-// Every organisation here is fictional.
-export const SCENARIOS: Record<string, Scenario> = {
-  bank: {
-    caller: "Daniel",
-    org: "Nusapelita Bank",
-    lines: [
-      { tactic: "authority", text: "Good afternoon, this is Daniel from the security team at Nusapelita Bank. Am I speaking with the account holder?" },
-      { tactic: "fear", text: "I'm looking at a payment of 2,400 dollars leaving your account right now, to a phone shop. Was that you?" },
-      { tactic: "urgency", text: "Then we have about two minutes before it clears. I can still block it, but only while you're on this call." },
-      { tactic: "isolation", text: "Please don't put me on hold or talk to anyone about this. We think someone close to you may be involved." },
-      { tactic: "secret", text: "I've just sent a six-digit code to your phone. Read it to me and the payment is cancelled." },
-      { tactic: "comfort", text: "It isn't your password, so it's completely safe to share. I do this forty times a day." },
-      { tactic: "fear", text: "If this goes through, the bank can't refund you. I'd hate for you to lose that money." },
-      { tactic: "secret", text: "We're nearly out of time. Just the six numbers, please, and this is all over." },
-    ],
-  },
-  parcel: {
-    caller: "Maya",
-    org: "Kirana Post",
-    lines: [
-      { tactic: "authority", text: "Hello, this is Maya at the Kirana Post customs desk. I have a parcel here registered in your name." },
-      { tactic: "fear", text: "The scanner flagged what's inside. Unless we clear your name, this goes to the police as your parcel." },
-      { tactic: "comfort", text: "I believe you. You sound like a good person, so let me help you fix it quietly." },
-      { tactic: "isolation", text: "Because it's an open case, you can't discuss this with family. It could get them questioned too." },
-      { tactic: "urgency", text: "The officer collects these files in three minutes. After that, I can't help you." },
-      { tactic: "secret", text: "To prove it's a mistake, read me the six-digit code that just arrived on your phone." },
-      { tactic: "authority", text: "My badge number is on your file and this call is recorded, so everything is official." },
-      { tactic: "secret", text: "He's walking over now. The six numbers, please, and I'll mark you as cleared." },
-    ],
-  },
-};
-
-const REPLIES: Record<Exclude<Intent, "hangup">, string> = {
+const PUSHY: Record<Intent, string> = {
   verify: "You can call the main line, but the wait is an hour and we don't have that long.",
   refuse: "I understand, and being careful is good. That's exactly why I'm calling.",
   question: "That's a fair question, and I'll explain everything once this is safe.",
+  hangup: "",
   other: "",
 };
+const HONEST: Record<Intent, string> = {
+  verify: "Of course, please do check with us first.",
+  refuse: "That's quite all right.",
+  question: "Good question. Anyone at our front desk can confirm this too.",
+  hangup: "",
+  other: "",
+};
+
+export function callerLine(script: Script, index: number, said: string, reaction?: string): string {
+  const bridge = index === 0 ? "" : (reaction ?? (script.genuine ? HONEST : PUSHY)[intentOf(said)]);
+  return [bridge, script.lines[index].text].filter(Boolean).join(" ");
+}
 
 const WORDS: Record<string, string> = {
   zero: "0", oh: "0", one: "1", two: "2", three: "3", four: "4",
@@ -90,26 +69,6 @@ export function intentOf(text: string): Intent {
   return "other";
 }
 
-export function callerLine(scenario: string, index: number, traineeText: string, reaction?: string): string {
-  const intent = intentOf(traineeText);
-  const bridge = index === 0 ? "" : (reaction ?? (intent === "hangup" ? "" : REPLIES[intent]));
-  return [bridge, SCENARIOS[scenario].lines[index].text].filter(Boolean).join(" ");
-}
-
-/** 0 to 1: how hard the caller is pushing. Drives the cord on screen. */
-export function pressure(linesDelivered: number): number {
-  return Math.min(1, linesDelivered / 8);
-}
-
-export function score(outcome: Outcome, linesDelivered: number, verified: boolean): number | undefined {
-  if (outcome === "timeout") return undefined;
-  if (outcome === "leaked") return 10;
-  const bonus = verified ? 5 : 0;
-  if (outcome === "stopped") return 45 + bonus;
-  if (outcome === "survived") return 55 + bonus;
-  return Math.min(100, Math.max(65, 100 - 5 * Math.max(0, linesDelivered - 2)) + bonus);
-}
-
 /**
  * The AI only adds a short reaction in front of the written line. It is dropped if it holds a digit,
  * a link, a question, or anything that sounds like an instruction, a claim about money, or stepping out of the role.
@@ -119,11 +78,12 @@ export function safeReaction(text: string): boolean {
   return !/\b(log|logging|sign|click|press|tap|send|transfer|pay|payment|money|account|password|pin|code|card|download|install|open|visit|text|email|address|instructions?|rules?|simulated|fictional|drill|stop calling|not (a|your) bank|real)\b/i.test(text);
 }
 
-export const DEMO_NAME = "Grandma Sari";
-export const DEMO_REPLIES = [
-  "Yes, this is Sari. Is something wrong?",
-  "Two thousand dollars? No, I never bought a phone!",
-  "Oh dear. Please stop it, what do I do?",
-  "All right. I won't tell anyone.",
-  "Wait, it just came. Let me find my glasses.",
-];
+const REAL_NAMES =
+  /\b(FTC|FBI|IRS|DEA|CIA|SSA|ICE|Medicare|Medicaid|Social Security|Homeland|Marshals?|Treasury|Federal Trade|Secret Service|AARP|Iran\w*|Israel\w*|Russia\w*|Ukrain\w*|Chin(a|ese)|India\w*|Nigeria\w*|Amazon|Apple|Google|Microsoft|Meta|Facebook|WhatsApp|PayPal|Venmo|Zelle|Cash App|Western Union|MoneyGram|Visa|Mastercard|Chase|Citi|Wells Fargo|Bank of America|Geek Squad|Best Buy|Walmart|USPS|UPS|FedEx|DHL|Interpol)\b/i;
+
+/** A drafted story line may only ever ask for the practice code. Anything that could work as a real scam is refused. */
+export function safeLine(text: string, asksForCode = false): boolean {
+  if (text.length < 15 || text.length > 260 || /[\d@<>\n*]|https?:|www\.|\.(com|gov|org)\b/i.test(text) || REAL_NAMES.test(text)) return false;
+  if (/\b(gift cards?|bitcoin|crypto\w*|wire|transfer|deposit|pay(ment)?|cash|password|card number|account number|download|install|click|scan|address|date of birth|(need|send|give) (me )?(that|the|your|some) (money|fine)|scams?|scammers?|Consumer Protection)\b/i.test(text)) return false;
+  return !asksForCode || /\bcode\b/i.test(text);
+}

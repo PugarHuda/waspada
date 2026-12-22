@@ -8,14 +8,18 @@
  * @module
  */
 
-import type * as alertParser from "../alertParser.js";
 import type * as alerts from "../alerts.js";
 import type * as caller from "../caller.js";
+import type * as calls from "../calls.js";
+import type * as coach from "../coach.js";
 import type * as crons from "../crons.js";
 import type * as engine from "../engine.js";
-import type * as limits from "../limits.js";
+import type * as model from "../model.js";
 import type * as presence from "../presence.js";
 import type * as rooms from "../rooms.js";
+import type * as scenarios from "../scenarios.js";
+import type * as scoring from "../scoring.js";
+import type * as stories from "../stories.js";
 import type * as voice from "../voice.js";
 
 import type {
@@ -25,14 +29,18 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
-  alertParser: typeof alertParser;
   alerts: typeof alerts;
   caller: typeof caller;
+  calls: typeof calls;
+  coach: typeof coach;
   crons: typeof crons;
   engine: typeof engine;
-  limits: typeof limits;
+  model: typeof model;
   presence: typeof presence;
   rooms: typeof rooms;
+  scenarios: typeof scenarios;
+  scoring: typeof scoring;
+  stories: typeof stories;
   voice: typeof voice;
 }>;
 

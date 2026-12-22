@@ -1,6 +1,8 @@
 import { describe, expect, test } from "vitest";
-import { parseAlerts } from "../convex/alertParser";
-import { SCENARIOS, callerLine, hear, intentOf, safeReaction, score } from "../convex/engine";
+import { parseAlerts } from "../convex/alerts";
+import { callerLine, hear, intentOf, safeLine, safeReaction } from "../convex/engine";
+import { SCRIPTS } from "../convex/scenarios";
+import { decision, grade, quiz } from "../convex/scoring";
 
 const CODE = "482913";
 
@@ -35,11 +37,42 @@ test("intent", () => {
   expect(intentOf("Okay")).toBe("other");
 });
 
-test("hanging up early always beats everything else", () => {
-  expect(score("hung_up", 2, false)).toBe(100);
-  expect(score("hung_up", 8, false)!).toBeGreaterThan(score("survived", 8, true)!);
-  expect(score("survived", 8, false)!).toBeGreaterThan(score("stopped", 1, true)!);
-  expect(score("stopped", 8, false)!).toBeGreaterThan(score("leaked", 1, true)!);
+test("on a scam, hanging up early beats everything else", () => {
+  const { bank } = SCRIPTS;
+  expect(decision("hung_up", bank, 2, false)).toBe(60);
+  expect(decision("hung_up", bank, 8, false)!).toBeGreaterThan(decision("survived", bank, 8, true)!);
+  expect(decision("survived", bank, 8, false)!).toBeGreaterThan(decision("stopped", bank, 1, true)!);
+  expect(decision("stopped", bank, 8, false)!).toBeGreaterThan(decision("leaked", bank, 1, true)!);
+});
+
+test("on a genuine call, hanging up on principle is not a full score", () => {
+  expect(decision("survived", SCRIPTS.clinic, 4, false)).toBe(60);
+  expect(decision("hung_up", SCRIPTS.clinic, 1, false)!).toBeLessThan(60);
+});
+
+test("questions look the same for real and fake calls, and only right answers earn all 40", () => {
+  for (const script of Object.values(SCRIPTS)) {
+    const asked = quiz(script, 4);
+    expect(asked).toHaveLength(3);
+    for (const q of asked) {
+      expect(new Set(q.options).size).toBe(3);
+      expect(q.options).toContain(q.right);
+      expect(q.options).toContain("none");
+    }
+    const right = asked.map((q) => q.right);
+    expect(grade(script, 4, script.genuine, right).points).toBe(40);
+    expect(grade(script, 4, !script.genuine, right).points).toBe(30);
+  }
+  expect(grade(SCRIPTS.bank, 1, false, [])).toEqual({ right: 1, total: 1, points: 40 });
+});
+
+test("a drafted story line can only ever ask for the practice code", () => {
+  for (const bad of [
+    "Hello, I'm calling from the U.S. Marshals about your fine.", "Buy gift cards and read me the numbers.",
+    "Please transfer it now, before it is too late.", "Go to fix-it.com right away please.", "I need your card number to continue.",
+  ]) expect(safeLine(bad)).toBe(false);
+  expect(safeLine("Please read out what just arrived on your phone.", true)).toBe(false);
+  expect(safeLine("Please read me the six-digit code on your phone.", true)).toBe(true);
 });
 
 test("AI reactions that instruct, ask or carry numbers are refused", () => {
@@ -50,11 +83,10 @@ test("AI reactions that instruct, ask or carry numbers are refused", () => {
 });
 
 test("the written line always survives, whatever the AI adds", () => {
-  for (const [id, s] of Object.entries(SCENARIOS)) {
-    expect(s.lines).toHaveLength(8);
-    s.lines.forEach((line, i) => {
-      expect(callerLine(id, i, "hmm")).toContain(line.text);
-      expect(callerLine(id, i, "hmm", "Enjoy your cooking.")).toContain(line.text);
+  for (const script of Object.values(SCRIPTS)) {
+    script.lines.forEach((line, i) => {
+      expect(callerLine(script, i, "hmm")).toContain(line.text);
+      expect(callerLine(script, i, "hmm", "Enjoy your cooking.")).toContain(line.text);
     });
   }
 });

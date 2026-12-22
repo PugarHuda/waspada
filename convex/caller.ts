@@ -4,18 +4,20 @@ import { Agent } from "@mastra/core/agent";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { internalAction } from "./_generated/server";
-import { SCENARIOS, safeReaction } from "./engine";
+import { safeReaction } from "./engine";
+
+// One AssemblyAI key covers both the speech-to-text and this model, through their LLM Gateway.
+export const model = {
+  providerId: "assemblyai",
+  modelId: process.env.CALLER_MODEL ?? "qwen3.5-4b-32k-fast",
+  url: "https://llm-gateway.assemblyai.com/v1",
+  apiKey: process.env.ASSEMBLYAI_API_KEY,
+};
 
 const caller = new Agent({
   id: "practice-caller",
   name: "Practice caller",
-  // One AssemblyAI key covers both the speech-to-text and this model, through their LLM Gateway.
-  model: {
-    providerId: "assemblyai",
-    modelId: process.env.CALLER_MODEL ?? "qwen3.5-4b-32k-fast",
-    url: "https://llm-gateway.assemblyai.com/v1",
-    apiKey: process.env.ASSEMBLYAI_API_KEY,
-  },
+  model,
   instructions: [
     "You voice a polite caller in Waspada, a consented scam-awareness drill. The organisation is fictional.",
     "Write ONE short spoken sentence, at most 14 words, that reacts to what the person just said. Pick up a detail they mentioned.",
@@ -35,10 +37,9 @@ export const speak = internalAction({
   handler: async (ctx, { callId, index }) => {
     let reaction: string | undefined;
     try {
-      const turn = await ctx.runQuery(internal.rooms.forCaller, { callId });
+      const turn = await ctx.runQuery(internal.calls.forCaller, { callId });
       if (!turn) return null;
-      const { caller: name, org } = SCENARIOS[turn.scenario];
-      const result = await caller.generate(`You are ${name} from ${org}.\n<person>${turn.said}</person>`, {
+      const result = await caller.generate(`You are ${turn.name} from ${turn.org}.\n<person>${turn.said}</person>`, {
         modelSettings: { maxOutputTokens: 60, temperature: 0 },
         abortSignal: AbortSignal.timeout(4000),
       });
@@ -48,7 +49,7 @@ export const speak = internalAction({
     } catch (error) {
       console.warn("No live reaction, using the script:", error instanceof Error ? error.message : error);
     }
-    await ctx.runMutation(internal.rooms.deliver, { callId, index, reaction });
+    await ctx.runMutation(internal.calls.deliver, { callId, index, reaction });
     return null;
   },
 });

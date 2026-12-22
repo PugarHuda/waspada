@@ -1,0 +1,50 @@
+// Up to 100 points: 60 for what happened on the call, 40 for understanding it afterwards.
+import type { Outcome } from "./engine";
+import type { Script, Tactic } from "./scenarios";
+
+/** 0 to 1: how hard the caller is pushing. Drives the cord and the colour of the page. */
+export const pressure = (linesDelivered: number) => Math.min(1, linesDelivered / 8);
+
+export const DECISION_MAX = 60;
+export const SPOTTING_MAX = 40;
+
+/** Up to 60 points for what happened on the call. */
+export function decision(outcome: Outcome, script: Script, linesDelivered: number, verified: boolean): number | undefined {
+  if (outcome === "timeout") return undefined;
+  if (outcome === "leaked") return 6;
+  // Hanging up on an honest caller is safe, just not a full score.
+  if (script.genuine) return { survived: 60, hung_up: 42, stopped: 30 }[outcome];
+  const bonus = verified ? 3 : 0;
+  if (outcome === "stopped") return 27 + bonus;
+  if (outcome === "survived") return 33 + bonus;
+  return Math.min(DECISION_MAX, Math.max(39, 60 - 3 * Math.max(0, linesDelivered - 2)) + bonus);
+}
+
+const ALL: Tactic[] = ["authority", "fear", "urgency", "isolation", "secret", "comfort"];
+export type Pick = Tactic | "none";
+
+/**
+ * The lines to ask about afterwards, three at most, one per tactic. "none" is always an option,
+ * and honest calls get questions too, so the questions never give away which kind of call it was.
+ */
+export function quiz(script: Script, linesDelivered: number): Array<{ index: number; right: Pick; options: Pick[] }> {
+  const firstUse = new Map<string, number>();
+  script.lines.slice(0, linesDelivered).forEach(({ tactic }, i) => {
+    // An introduction alone proves nothing either way.
+    if (i > 0 && !firstUse.has(tactic ?? `honest ${i}`)) firstUse.set(tactic ?? `honest ${i}`, i);
+  });
+  return [...firstUse.values()].slice(-3).map((index) => {
+    const right: Pick = script.lines[index].tactic ?? "none";
+    const others = ALL.filter((t) => t !== right);
+    const pair: Pick[] = [right === "none" ? others[(index + 3) % others.length] : right, others[index % others.length]];
+    return { index, right, options: [...(index % 2 ? pair : pair.reverse()), "none"] };
+  });
+}
+
+/** Up to 40 points for telling real from fake and naming the tricks. */
+export function grade(script: Script, linesDelivered: number, saidGenuine: boolean, picks: Pick[]) {
+  const asked = quiz(script, linesDelivered);
+  const right = asked.filter((q, i) => q.right === picks[i]).length + Number(saidGenuine === script.genuine);
+  const total = asked.length + 1;
+  return { right, total, points: Math.round((SPOTTING_MAX * right) / total) };
+}

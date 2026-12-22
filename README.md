@@ -1,25 +1,32 @@
 # Waspada
 
-*Waspada* is Indonesian for "stay alert". A pretend scammer calls someone you love, inside a web page. The family watches live from their own screens, sees each trick as it lands, and can cut the line.
+*Waspada* is Indonesian for "stay alert". A pretend caller rings someone you love, inside a web page. The family watches live from their own screens, sees each trick as it lands, whispers what to do, and can cut the line. Some callers are honest, so nobody just learns to hang up on everyone.
 
-No phone number is ever dialled. The bank, the courier and the code are all made up.
+No phone number is ever dialled. The bank, the courier, the clinic and the code are all made up.
 
 ## See it in a minute
 
 **Live app:** https://quirky-porpoise-190.convex.site
 
-Open [the judges page](https://quirky-porpoise-190.convex.site/#/judges) and press **Start the call**. Open the same link in a second window and press **Cut the line** in either one: the call ends on both.
+1. Open [the judges page](https://quirky-porpoise-190.convex.site/#/judges) and press **Start the call**.
+2. Whisper to Grandma Sari. She does what you tell her. Say nothing, and she reads out the code.
+3. Open the same link in a second window. Whispers, tricks and **Cut the line** reach both at once.
+4. Answer the questions at the end. They are 40 of the 100 points.
 
 ## How it works
 
 | Part | What it does | Where |
 |---|---|---|
-| Convex | Holds the call, pushes every line to every screen, schedules the caller's turns, deletes drills after a day | `convex/rooms.ts` |
-| Mastra + AssemblyAI LLM Gateway | An agent adds a short live reaction to what the person just said | `convex/caller.ts` |
+| Convex | Holds the call, pushes every line and whisper to every screen, schedules the caller's turns, limits use per family, deletes drills after a day | `convex/calls.ts`, `convex/coach.ts`, `convex/model.ts` |
+| Firecrawl | Reads the US FTC phone-scam page daily, then each new warning in full | `convex/alerts.ts` |
+| Mastra + AssemblyAI LLM Gateway | One agent turns a warning into a new drill; another reacts to what the person just said | `convex/stories.ts`, `convex/caller.ts` |
 | AssemblyAI streaming | Turns spoken replies into text, using a one-minute token | `convex/voice.ts`, `src/voice.ts` |
-| Firecrawl | Reads the US FTC phone-scam page daily for current warnings | `convex/alerts.ts` |
 
-The AI never runs the drill. The tricks, the score and the check for a leaked code are plain code in `convex/engine.ts`. A reaction that asks, instructs or mentions money or numbers is dropped, and if the AI is slow or down the written line arrives without it.
+The AI never runs the drill. The order of the tricks, the score and the check for a leaked code are plain code (`convex/engine.ts`, `convex/scoring.ts`). Every AI line is checked before use: real organisations, links, numbers, payments and passwords are refused, and a written line takes its place.
+
+**The score** is 60 points for the call and 40 for the questions after it: was the caller genuine, and what was each line doing? The labels stay hidden until the questions are answered.
+
+**Why coaching?** In [a study of 144 adults over 50](https://arxiv.org/abs/2601.12324), people who practised by helping someone else spotted fraud cues better straight afterwards than people who only watched. It used text chats rather than calls, and the difference had faded a month later, so practise more than once.
 
 ## Run it
 

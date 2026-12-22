@@ -28,7 +28,7 @@ main { padding: 0 clamp(1rem, 4vw, 3.5rem) 4rem; max-width: 84rem; margin: auto;
 
 button, input { font: inherit; color: inherit; }
 button { cursor: pointer; border: 0; border-radius: 0.7rem; padding: 0.7rem 1.2rem; min-height: 3rem; }
-button:disabled { cursor: progress; opacity: 0.7; }
+button:disabled { cursor: not-allowed; opacity: 0.7; }
 .primary { background: var(--enamel); color: #fff; font-weight: 700; }
 .primary:hover { background: var(--ink); }
 .plain { background: none; box-shadow: inset 0 0 0 2px var(--enamel); color: var(--enamel); font-weight: 700; }
@@ -40,7 +40,7 @@ button:disabled { cursor: progress; opacity: 0.7; }
   box-shadow: 0 7px 0 #7f0f23; transition: transform 90ms, box-shadow 90ms;
 }
 .stop:active { transform: translateY(6px); box-shadow: 0 1px 0 #7f0f23; }
-input:not([type="checkbox"]) { width: 100%; min-height: 3rem; border: 2px solid var(--enamel); border-radius: 0.7rem; background: var(--sheet); padding: 0.5rem 0.9rem; }
+input:not([type="checkbox"], [type="radio"]) { width: 100%; min-height: 3rem; border: 2px solid var(--enamel); border-radius: 0.7rem; background: var(--sheet); padding: 0.5rem 0.9rem; }
 label { font-weight: 700; display: block; margin-bottom: 0.3rem; }
 .row { display: flex; gap: 0.6rem; flex-wrap: wrap; }
 .row input { flex: 1 1 10rem; width: auto; min-width: 0; }
@@ -122,11 +122,24 @@ aside { display: grid; gap: 1.1rem; position: sticky; top: 1rem; }
 .trick { background: var(--signal); font-weight: 700; padding: 0.1rem 0.7rem; border-radius: 0.3rem; width: fit-content; }
 .talk .trick { margin: -0.55rem 0 0 0.9rem; }
 
-.cut { width: 100%; aspect-ratio: 1.9; font-size: 2.6rem; line-height: 1; border-radius: 2rem; box-shadow: 0 12px 0 #7f0f23; }
+.cut { width: 100%; padding: 1.4rem; font-size: 2.2rem; line-height: 1; border-radius: 2rem; box-shadow: 0 12px 0 #7f0f23; }
 .cut:active { transform: translateY(10px); box-shadow: 0 2px 0 #7f0f23; }
 .sms { background: var(--ink); color: #fff; padding: 0.9rem 1.1rem; border-radius: 1rem; }
 .sms span { color: #a9cdc2; font-size: 1rem; }
 .sms strong { font-size: 1.35rem; white-space: nowrap; }
+.now[data-calm="true"] { background: var(--sheet); }
+.whispers h2 { font-size: 1.35rem; margin-bottom: 0.6rem; }
+.whispers div { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.whispers button { background: var(--enamel); color: #fff; font-weight: 700; padding: 0.5rem 1rem; }
+.whispers button:hover { background: var(--ink); }
+.whispers button:active { transform: scale(0.96); }
+.whispers p { color: var(--quiet); font-size: 1rem; margin-top: 0.6rem; min-height: 3em; }
+.whisper { background: var(--signal); border-radius: 1rem; padding: 0.8rem 1.1rem; animation: land 420ms cubic-bezier(0.2, 1.6, 0.4, 1); }
+.whisper span { font-size: 1rem; }
+.whisper p { font-weight: 700; font-size: 1.4rem; line-height: 1.25; }
+.talk .family { justify-self: center; justify-items: center; text-align: center; }
+.talk .family p { background: none; border: 2px dashed var(--enamel); border-radius: 0.8rem; font-size: 1.1rem; padding: 0.4rem 0.9rem; }
+.enough { color: var(--alarm); margin-left: 0.9rem; }
 .quick { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .quick button { padding: 0.4rem 0.9rem; min-height: 2.75rem; font-size: 1rem; }
 
@@ -135,6 +148,20 @@ aside { display: grid; gap: 1.1rem; position: sticky; top: 1rem; }
 .verdict h1 { font-size: clamp(2.2rem, 5vw, 3.8rem); }
 .ending[data-outcome="leaked"] h1 { color: var(--alarm); }
 .score { display: flex; align-items: center; gap: 1.2rem; }
+.score ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.3rem; }
+.verdict [role="status"] { display: grid; gap: 1.1rem; }
+.questions { background: var(--sheet); border-radius: 2rem; padding: clamp(1.2rem, 3vw, 2rem); display: grid; gap: 1.5rem; justify-items: start; align-content: start; }
+.questions h2 { margin: 0; }
+fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+legend { font-weight: 700; padding: 0; margin-bottom: 0.6rem; }
+legend span { display: block; font-weight: 400; color: var(--quiet); }
+.picks { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.picks label { margin: 0; padding: 0.55rem 1rem; min-height: 2.75rem; border-radius: 0.7rem; box-shadow: inset 0 0 0 2px var(--enamel); cursor: pointer; }
+.picks label:has(:checked) { background: var(--signal); box-shadow: inset 0 0 0 2px var(--ink); }
+.picks label:has(:focus-visible) { outline: 3px solid var(--ink); outline-offset: 3px; }
+.picks input { position: absolute; opacity: 0; width: 1px; height: 1px; min-height: 0; padding: 0; }
+.marked { font-size: 1.2rem; margin-bottom: 1.6rem; }
+.signs { margin: 0; padding-left: 1.2em; display: grid; gap: 0.5rem; }
 .tries { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 0.3rem 1.4rem; }
 dl { margin: 0; display: grid; gap: 0.9rem; }
 dd { margin: 0.25rem 0 0; }
@@ -157,7 +184,11 @@ dd { margin: 0.25rem 0 0; }
   .now { min-height: 5.6rem; align-content: center; }
   /* The way out stays under the thumb, however long the page gets. */
   .drill[data-live="true"] { padding-bottom: 5rem; }
+  .whispers div { display: grid; grid-template-columns: 1fr 1fr; }
+  .whispers button { padding: 0.5rem 0.6rem; font-size: 1rem; line-height: 1.2; }
+  .whispers button:last-child { grid-column: 1 / -1; }
+  .whispers p { min-height: 0; }
   .bar { position: fixed; inset: auto 0 0; z-index: 2; padding: 0.7rem 1rem 1.3rem; background: color-mix(in oklab, var(--wall), #f7cabd var(--heat, 0%)); }
-  .cut { aspect-ratio: auto; font-size: 1.9rem; padding: 1.1rem; box-shadow: 0 7px 0 #7f0f23; }
+  .cut { font-size: 1.9rem; padding: 1.1rem; box-shadow: 0 7px 0 #7f0f23; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
