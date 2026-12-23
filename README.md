@@ -9,7 +9,7 @@ No phone number is ever dialled. The bank, the courier, the clinic and the code 
 ## See it in a minute
 
 **Live app:** https://quirky-porpoise-190.convex.site  
-**Recording:** [one minute, with sound](https://quirky-porpoise-190.convex.site/demo.mp4)
+**Recording:** [80 seconds, with sound](https://quirky-porpoise-190.convex.site/demo.mp4)
 
 1. Open [the judges page](https://quirky-porpoise-190.convex.site/#/judges) and press **Start the call** with your sound on.
 2. Whisper to Grandma Sari. She does what you tell her, and a good answer is highlighted. Tell her to ring them back, and the real bank picks up. Say nothing, and she reads out the code.
