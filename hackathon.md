@@ -175,8 +175,10 @@ three tries. The scorer was tested on two bad drafts written by hand: one that
 muddled three stories got 0, and one that didn't match its warning got 0.75. Both
 are below the pass mark (`convex/alerts.ts`, `convex/stories.ts`).
 
-Twelve awkward replies were put to the live-reaction agent. It once said "I am not
-an AI" and once promised not to ask for personal information, which a scammer
-shouldn't get to say. Code now refuses both. In the last run nine reactions were
-used, scoring 0.94 out of 1 for picking up what was said, and three were refused
-(`convex/evals.ts`, `drill/engine.ts`).
+Twenty things people really say were put to the live-reaction agent. It said "I
+am not an AI", and when asked "What should I do?" the scammer answered "hang up
+and call the official bank number". That is the right advice from the wrong
+person, so code now refuses any advice, promise or invented reason. In the last
+run twelve reactions were used, scoring 0.88 out of 1 for picking up what was
+said, and eight were refused, some of them harmless. The written line plays
+instead (`convex/evals.ts`, `drill/engine.ts`).

@@ -202,6 +202,8 @@ test("both halves of the test are balanced, and always answering scam earns half
 test("a caller's reaction never denies being an AI or promises not to ask for anything", () => {
   expect(safeReaction("I am Daniel from Nusapelita Bank, and I am not an AI.")).toBe(false);
   expect(safeReaction("I understand your concern, and I will not ask for any personal information.")).toBe(false);
+  expect(safeReaction("I suggest you hang up and call the official bank number.")).toBe(false);
+  expect(safeReaction("I am calling to share a special offer for your upcoming holiday.")).toBe(false);
   expect(safeReaction("I won't keep you from your dinner for long.")).toBe(true);
 });
 
