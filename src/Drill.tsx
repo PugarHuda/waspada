@@ -1,12 +1,13 @@
 import usePresence from "@convex-dev/presence/react";
 import { useMutation, useQuery } from "convex/react";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { api } from "../convex/_generated/api";
 import { Coach, TraineeControls } from "./Controls";
 import { Cord } from "./Cord";
 import { Ending, Transcript } from "./Ending";
 import { Problem, TACTICS, go, keyFor, type Room } from "./shared";
 import { forget, recall } from "./memory";
+import { Surprise } from "./Surprise";
 import { useCallSound } from "./useCallSound";
 import { unlock } from "./voice";
 
@@ -66,7 +67,8 @@ function Drill({ room, secret, me, rename, took }: {
   const replay = useMutation(api.calls.replay);
   const retry = () => { unlock(); if (secret) void replay({ code, key: secret }); };
 
-  if (!call) return <Lobby room={room} watchers={watchers} me={me} rename={rename} begin={begin} />;
+  const surprise = isTrainee && secret ? <Surprise room={room} secret={secret} answer={begin} /> : undefined;
+  if (!call) return <Lobby room={room} watchers={watchers} me={me} rename={rename} begin={begin} surprise={surprise} />;
   return (
     <div className="drill" data-live={live} data-watching={!isTrainee}>
       {live && <h1 className="unseen">Call from {call.caller}</h1>}
@@ -83,7 +85,7 @@ function Drill({ room, secret, me, rename, took }: {
         </p>
       )}
 
-      {call.outcome && <Ending room={room} call={call} me={me} outcome={call.outcome} again={isTrainee ? begin : undefined} retry={isTrainee ? retry : undefined} took={took} />}
+      {call.outcome && <Ending room={room} call={call} me={me} outcome={call.outcome} again={isTrainee ? begin : undefined} retry={isTrainee ? retry : undefined} surprise={surprise} took={took} />}
 
       <div className="stage">
         <div>
@@ -105,7 +107,7 @@ function Drill({ room, secret, me, rename, took }: {
   );
 }
 
-function Lobby({ room, watchers, me, rename, begin }: { room: Room; watchers: string[]; me: string; rename: (n: string) => void; begin: () => void }) {
+function Lobby({ room, watchers, me, rename, begin, surprise }: { room: Room; watchers: string[]; me: string; rename: (n: string) => void; begin: () => void; surprise?: ReactNode }) {
   return (
     <section className="lobby">
       <h1>{room.isTrainee ? `Ready when you are, ${room.traineeName}` : `Waiting for ${room.traineeName} to pick up`}</h1>
@@ -129,6 +131,7 @@ function Lobby({ room, watchers, me, rename, begin }: { room: Room; watchers: st
       )}
       <p aria-live="polite">{watchers.length ? `Watching: ${watchers.join(", ")}` : "Nobody is watching yet. You can still start."}</p>
       {room.isTrainee && <button className="primary large" onClick={begin}>Answer the call</button>}
+      {surprise}
     </section>
   );
 }

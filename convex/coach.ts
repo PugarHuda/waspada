@@ -83,7 +83,7 @@ export const takeTurn = mutation({
       throw new ConvexError("The phone isn't free yet. Wait for this turn to finish.");
     }
     const traineeKey = crypto.randomUUID();
-    await ctx.db.patch(room._id, { traineeKey, traineeName: cleanName(name, "Someone"), currentCall: undefined });
+    await ctx.db.patch(room._id, { traineeKey, traineeName: cleanName(name, "Someone"), currentCall: undefined, expecting: undefined, ringing: undefined });
     return traineeKey;
   },
 });

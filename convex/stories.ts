@@ -1,12 +1,13 @@
 "use node";
 
 import { Agent } from "@mastra/core/agent";
+import { createScorer } from "@mastra/core/evals";
 import { v } from "convex/values";
-import { internal } from "./_generated/api";
 import { internalAction } from "./_generated/server";
-import { scrape } from "./alerts";
 import { model } from "./caller";
 import { draft, toScript } from "../drill/draft";
+import { FAMILY, type Script } from "../drill/scenarios";
+import { script } from "./schema";
 
 // Written once per warning, so a larger model is worth the wait.
 const larger = { ...model, modelId: process.env.STORY_MODEL ?? "gemma-4-31b" };
@@ -30,53 +31,60 @@ const writer = new Agent({
   ].join("\n"),
 });
 
-const editor = new Agent({
-  id: "story-editor",
-  name: "Story editor",
-  model: larger,
-  instructions: [
-    "You check pretend scam calls written for an awareness drill. Read the whole call as the person answering the phone.",
-    "Say NO if the caller changes who they are, if a line contradicts another, if the problem makes no sense for that caller, or if it is a different kind of scam from the warning. Otherwise say YES.",
-    "Real companies, agencies, countries, places and money are left out on purpose, so never say NO because one is missing. The two lines about the screen or the code are fixed wording.",
-    "Reply with YES or NO, then one short reason.",
-  ].join("\n"),
+const yesNo = (description: string) => ({ type: "boolean", description }) as const;
+
+/** The editor: a Mastra scorer that answers four questions about a drafted call. The score is the share answered yes. */
+const coherent = createScorer<Script, Script>({
+  id: "coherent-call",
+  description: "Does this pretend call hold together as one believable story?",
+  judge: {
+    model: larger,
+    jsonPromptInjection: true,
+    modelSettings: { maxOutputTokens: 300, temperature: 0 },
+    instructions: "You check pretend scam calls written for an awareness drill. Read the whole call as the person answering the phone. Real companies, agencies, countries, places and money are left out on purpose, so never mark a call down for that. Lines about a code or the screen are fixed wording and always fine.",
+  },
+}).analyze({
+  description: "Four questions about the call",
+  outputSchema: {
+    type: "object",
+    properties: {
+      oneCaller: yesNo("The caller is the same person, in the same role, from start to finish"),
+      noContradiction: yesNo("No line contradicts another"),
+      makesSense: yesNo("The problem makes sense for that caller to ring about"),
+      fitsWarning: yesNo("It is the kind of scam the warning describes"),
+      reason: { type: "string", description: "One short sentence on the weakest point" },
+    },
+    required: ["oneCaller", "noContradiction", "makesSense", "fitsWarning", "reason"],
+    additionalProperties: false,
+  } as const,
+  createPrompt: ({ run }) => `Warning: ${run.output.source?.title}\nThe caller, ${run.output.caller}, claims to be from ${run.output.org === FAMILY ? "the family" : run.output.org}.\n${run.output.lines.map((l) => `- ${l.text}`).join("\n")}`,
+}).generateScore(({ results }) => {
+  const { oneCaller, noContradiction, makesSense, fitsWarning } = results.analyzeStepResult as Record<string, unknown>;
+  return [oneCaller, noContradiction, makesSense, fitsWarning].filter((x) => x === true).length / 4;
+}).generateReason(({ results }) => String((results.analyzeStepResult as { reason?: unknown }).reason ?? "").slice(0, 200));
+
+/** One draft. Plain code in drill/draft.ts checks every line, and says what to put right. */
+export const write = internalAction({
+  args: { title: v.string(), warning: v.string(), caller: v.string(), problem: v.string() },
+  returns: v.object({ notACall: v.boolean(), problem: v.string(), script: v.union(script, v.null()) }),
+  handler: async (_, { title, warning, caller, problem }) => {
+    const { text } = await writer.generate(
+      `The caller's name is ${caller}.\n<warning>${title}\n${warning}</warning>${problem && `\nYour last draft was refused. ${problem}`}`,
+      { modelSettings: { maxOutputTokens: 700, temperature: 0.4 }, abortSignal: AbortSignal.timeout(40_000) },
+    );
+    const drafted = draft(text, caller);
+    if ("problem" in drafted) return { notACall: false, problem: drafted.problem, script: null };
+    if (!drafted.phoneCall) return { notACall: true, problem: "", script: null };
+    return { notACall: false, problem: "", script: toScript(drafted, caller) };
+  },
 });
 
-/** Turns one FTC warning into a drill. Firecrawl reads it, one agent writes, plain code checks every line, and a second agent reads the result. */
-export const write = internalAction({
-  args: { title: v.string(), url: v.string() },
-  returns: v.boolean(),
-  handler: async (ctx, { title, url }) => {
-    if (!process.env.ASSEMBLYAI_API_KEY) return false;
-    const warning = (await scrape(url)).replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").slice(0, 5000);
-    const caller = ["Victor", "Helen", "Marcus", "Diane"][url.length % 4];
-    let problem = "";
-    for (let attempt = 0; attempt < 3; attempt++) {
-      const { text } = await writer.generate(
-        `The caller's name is ${caller}.\n<warning>${title}\n${warning}</warning>${problem && `\nYour last draft was refused. ${problem}`}`,
-        { modelSettings: { maxOutputTokens: 700, temperature: 0.4 }, abortSignal: AbortSignal.timeout(40_000) },
-      );
-      const drafted = draft(text, caller);
-      if ("problem" in drafted) {
-        problem = drafted.problem;
-        console.info("Draft refused:", problem);
-        continue;
-      }
-      if (!drafted.phoneCall) break;
-      const script = { ...toScript(drafted, caller), source: { title, url } };
-      const review = await editor.generate(
-        `Warning: ${title}\nThe caller, ${caller}, claims to be from ${script.org}.\n${script.lines.map((l) => `- ${l.text}`).join("\n")}`,
-        { modelSettings: { maxOutputTokens: 80, temperature: 0 }, abortSignal: AbortSignal.timeout(20_000) },
-      );
-      if (/^\W*yes\b/i.test(review.text)) {
-        await ctx.runMutation(internal.alerts.saveStory, { url, script });
-        return true;
-      }
-      problem = `An editor said: ${review.text.slice(0, 200)}`;
-      console.info("Draft refused:", problem);
-    }
-    // No drill is better than one that makes no sense.
-    await ctx.runMutation(internal.alerts.dropStory, { url });
-    return false;
+export const judge = internalAction({
+  args: { title: v.string(), script },
+  returns: v.object({ score: v.number(), reason: v.string() }),
+  handler: async (_, { title, script }) => {
+    const { score, reason } = await coherent.run({ output: { ...script, source: { title, url: "" } } });
+    console.info("Story scored", score, reason);
+    return { score: score ?? 0, reason: reason ?? "" };
   },
 });

@@ -23,6 +23,15 @@ export function decision(outcome: Outcome, script: Script, linesDelivered: numbe
   return Math.min(DECISION_MAX, Math.max(39, 60 - 3 * Math.max(0, linesDelivered - 2)) + bonus);
 }
 
+/** The line to go back to: the one that won, or the first trick that got past them. Nothing if there is nothing to redo. */
+export function replayFrom(script: Script, linesDelivered: number, outcome: Outcome, missed: Tactic[] = []): number | null {
+  if (script.genuine || linesDelivered === 0 || outcome === "timeout") return null;
+  if (outcome === "leaked") return linesDelivered - 1;
+  const heard = script.lines.slice(0, linesDelivered);
+  const slip = heard.findIndex((l, i) => i > 0 && !!l.tactic && (outcome !== "hung_up" || missed.includes(l.tactic)));
+  return slip < 0 ? null : slip;
+}
+
 const ALL: Tactic[] = ["authority", "fear", "urgency", "isolation", "secret", "comfort"];
 export type Pick = Tactic | "none";
 

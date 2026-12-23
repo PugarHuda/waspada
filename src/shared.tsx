@@ -18,6 +18,9 @@ export const TACTICS: Record<Tactic, { name: string; tip: string }> = {
   comfort: { name: "Plays nice", tip: "Kindness lowers your guard. It isn't proof." },
 };
 
+/** Who put out the warning a story came from. */
+export const publisher = (url: string) => (url.includes("ic3.gov") ? "the FBI’s Internet Crime Complaint Center" : "the US Federal Trade Commission");
+
 export const go = (path: string) => { location.hash = path; };
 export const keyFor = (code: string) => sessionStorage.getItem(`waspada:${code}`) ?? undefined;
 export const message = (e: unknown) =>

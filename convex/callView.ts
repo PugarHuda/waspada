@@ -5,7 +5,7 @@ import { internalQuery, type QueryCtx } from "./_generated/server";
 import { recentMessages } from "./model";
 import { coaching } from "../drill/coaching";
 import { outcome, pick, review, rang, source, tactic, trap } from "./schema";
-import { pressure, quiz } from "../drill/scoring";
+import { pressure, quiz, replayFrom } from "../drill/scoring";
 
 export const callView = v.object({
   id: v.id("calls"),
@@ -22,6 +22,8 @@ export const callView = v.object({
   stoppedBy: v.union(v.string(), v.null()),
   rang: v.union(rang, v.null()),
   replay: v.boolean(),
+  // There is a moment worth going back to.
+  canRetry: v.boolean(),
   wordUse: v.union(v.literal("asked"), v.literal("told"), v.null()),
   seconds: v.union(v.number(), v.null()),
   // Withheld until the questions are answered.
@@ -43,6 +45,8 @@ export const callView = v.object({
       from: v.union(v.string(), v.null()),
       audio: v.union(v.string(), v.null()),
       tactic: v.union(tactic, v.null()),
+      // Seconds into the call.
+      at: v.number(),
     }),
   ),
 });
@@ -69,6 +73,7 @@ export async function showCall(ctx: QueryCtx, call: Doc<"calls">, messages: Doc<
     stoppedBy: call.stoppedBy ?? null,
     rang: call.rang ?? null,
     replay: !!call.replay,
+    canRetry: !!how && (!!call.review || !!call.replay) && replayFrom(script, call.linesDelivered, how, call.review?.missed) !== null,
     wordUse: call.wordUse ?? null,
     seconds: call.endedAt ? Math.round((call.endedAt - call.startedAt) / 1000) : null,
     genuine: revealed ? script.genuine : null,
@@ -78,7 +83,7 @@ export async function showCall(ctx: QueryCtx, call: Doc<"calls">, messages: Doc<
       ? quiz(script, call.linesDelivered, call.focus).map((q) => ({ line: script.lines[q.index].text, options: q.options }))
       : null,
     messages: await Promise.all(messages.map(async (m) => ({
-      id: m._id, role: m.role, text: m.text, from: m.from ?? null, tactic: labels ? (m.tactic ?? null) : null,
+      id: m._id, role: m.role, text: m.text, from: m.from ?? null, tactic: labels ? (m.tactic ?? null) : null, at: Math.max(0, (m._creationTime - call.startedAt) / 1000),
       // The demo's last words are still being spoken when the call ends.
       audio: m.clip && (!how || isDemo || m.role === "desk") ? await ctx.storage.getUrl(m.clip) : null,
     }))),

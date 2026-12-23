@@ -317,3 +317,26 @@ test("after losing, the same moment can be tried again, and that try is never sc
   await t.mutation(api.calls.start, { code, key });
   expect((await view()).call).toMatchObject({ attempt: 2, replay: false });
 });
+
+test("a surprise call rings once, gives up, and can be called off", async () => {
+  const t = setup();
+  const { code, traineeKey: key } = await t.mutation(api.rooms.create, { name: "Sari" });
+  const phone = async () => (await t.query(api.rooms.view, { code }))!.phone;
+  const wait = async (ms: number) => { vi.advanceTimersByTime(ms); await t.finishInProgressScheduledFunctions(); };
+  await expect(t.mutation(api.calls.surprise, { code, key: "guess", minutes: 10 })).rejects.toThrow();
+  await t.mutation(api.calls.surprise, { code, key, minutes: 10 });
+  expect(await phone()).toBe("expecting");
+  await t.mutation(api.calls.surprise, { code, key, minutes: 0 });
+  await wait(600_000);
+  expect(await phone()).toBe("quiet");
+  await t.mutation(api.calls.surprise, { code, key, minutes: 10 });
+  await wait(600_000);
+  expect(await phone()).toBe("ringing");
+  await wait(46_000);
+  expect(await phone()).toBe("quiet");
+  await t.mutation(api.calls.surprise, { code, key, minutes: 10 });
+  await wait(600_000);
+  await t.mutation(api.calls.start, { code, key });
+  expect(await phone()).toBe("quiet");
+  expect((await t.query(api.rooms.view, { code }))!.call!.outcome).toBeNull();
+});

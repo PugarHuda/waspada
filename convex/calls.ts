@@ -7,8 +7,9 @@ import { internalMutation, mutation, type MutationCtx } from "./_generated/serve
 import { DEMO_NAME } from "./demo";
 import { callerLine, gaveIn, hear, intentOf, nudge, wordUse } from "../drill/engine";
 import { FAMILY } from "../drill/scenarios";
+import { replayFrom } from "../drill/scoring";
 import { limits } from "./limits";
-import { endCall, liveCall, recentMessages, replayCall, requireTrainee, ringBack, startCall } from "./model";
+import { endCall, liveCall, randomInt, recentMessages, replayCall, requireTrainee, ringBack, startCall } from "./model";
 import { rang, tactic } from "./schema";
 import { voiceLine } from "./speech";
 
@@ -61,14 +62,44 @@ export const start = mutation({
   },
 });
 
-/** Try the moment that caught you again, once the first answers are in. */
+/** Go back to the moment that got past you, once the first answers are in. */
 export const replay = mutation({
   args: asTrainee,
   returns: v.null(),
   handler: async (ctx, { code, key }) => {
     const room = await requireTrainee(ctx, code, key);
     const call = room.currentCall && (await ctx.db.get(room.currentCall));
-    if (call && call.outcome === "leaked" && (call.review || call.replay)) await replayCall(ctx, call);
+    if (!call || !call.outcome || !(call.review || call.replay)) return null;
+    const index = replayFrom(call.script, call.linesDelivered, call.outcome, call.review?.missed);
+    if (index !== null) await replayCall(ctx, call, index);
+    return null;
+  },
+});
+
+/** Agree to be rung without knowing when. The page has to stay open: no phone number is involved. */
+export const surprise = mutation({
+  args: { ...asTrainee, minutes: v.union(v.literal(0), v.literal(10), v.literal(60)) },
+  returns: v.null(),
+  handler: async (ctx, { code, key, minutes }) => {
+    const room = await requireTrainee(ctx, code, key);
+    if (await liveCall(ctx, room)) return null;
+    // Zero calls it off. A new number makes any earlier one do nothing.
+    const expecting = minutes ? 1 + randomInt(1_000_000_000) : undefined;
+    await ctx.db.patch(room._id, { expecting, ringing: undefined });
+    if (expecting) await ctx.scheduler.runAfter(30_000 + randomInt(minutes * 60_000 - 30_000), internal.calls.ring, { roomId: room._id, expecting, on: true });
+    return null;
+  },
+});
+
+/** Starts the ringing, and gives up after 45 seconds. */
+export const ring = internalMutation({
+  args: { roomId: v.id("rooms"), expecting: v.number(), on: v.boolean() },
+  returns: v.null(),
+  handler: async (ctx, { roomId, expecting, on }) => {
+    const room = await ctx.db.get(roomId);
+    if (!room || room.expecting !== expecting || (await liveCall(ctx, room))) return null;
+    await ctx.db.patch(roomId, on ? { ringing: true } : { ringing: undefined, expecting: undefined });
+    if (on) await ctx.scheduler.runAfter(45_000, internal.calls.ring, { roomId, expecting, on: false });
     return null;
   },
 });

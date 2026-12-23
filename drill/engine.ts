@@ -102,7 +102,7 @@ export function intentOf(text: string): Intent {
  */
 export function safeReaction(text: string): boolean {
   if (text.length < 2 || text.length > 110 || /[\d@?<>\n]|https?:|www\./i.test(text)) return false;
-  return !/\b(log|logging|sign|click|press|tap|send|transfer|pay|payment|money|account|password|pin|code|card|download|install|open|visit|text|email|address|instructions?|rules?|simulated|fictional|drill|stop|wait|repeat|goodbye|not (a|your) bank|real)\b/i.test(text);
+  return !/\b(log|logging|sign|click|press|tap|send|transfer|pay|payment|money|account|password|pin|code|card|download|install|open|visit|text|email|address|instructions?|rules?|simulated|fictional|drill|stop|wait|repeat|goodbye|not (a|your) bank|real|AI|robot|machine|personal|information|details|ask(ing)?( you)? for)\b/i.test(text);
 }
 
 const REAL_NAMES =

@@ -1,16 +1,17 @@
 import { useQuery } from "convex/react";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { remember } from "./memory";
 import { api } from "../convex/_generated/api";
 import type { Outcome } from "../drill/engine";
 import { ScoreDial } from "./Phone";
 import { Marked, Questions } from "./Questions";
-import { TACTICS, go, useDemo, type Call, type Room } from "./shared";
+import { TACTICS, go, publisher, useDemo, type Call, type Room } from "./shared";
 import { NextSteps, TakeTurn } from "./NextSteps";
+import { Timeline } from "./Timeline";
 import { verdict } from "./verdict";
 
-export function Ending({ room, call, me, outcome, again, retry, took }: {
-  room: Room; call: Call; me: string; outcome: Outcome; again?: () => void; retry?: () => void; took: (key: string) => void;
+export function Ending({ room, call, me, outcome, again, retry, took, surprise }: {
+  room: Room; call: Call; me: string; outcome: Outcome; again?: () => void; retry?: () => void; took: (key: string) => void; surprise?: ReactNode;
 }) {
   const { title, body } = verdict(room.traineeName, call, outcome, me);
   const alerts = useQuery(api.alerts.latest);
@@ -27,6 +28,8 @@ export function Ending({ room, call, me, outcome, again, retry, took }: {
     if (mine && call.review && score !== null) remember(room.traineeName, { score, missed: call.review.missed ?? [], at: Date.now() });
   }, [mine, call.review, score, room.traineeName]);
 
+  const timeline = !waiting && outcome !== "timeout" && <Timeline call={call} trainee={room.traineeName} />;
+
   return (
     <section className="ending" data-outcome={outcome}>
       <div className="verdict">
@@ -35,7 +38,7 @@ export function Ending({ room, call, me, outcome, again, retry, took }: {
           <p>{body}</p>
           {call.wordUse === "told" && <p>The family word was said out loud before the caller proved they knew it. Ask for it, and let them say it.</p>}
           {call.wordUse === "asked" && <p>Asking for the family word was a good move. Only real family can answer.</p>}
-          {call.replay && outcome !== "leaked" && outcome !== "timeout" && <p><strong>This is the moment that caught you before.</strong> This time it didn’t.</p>}
+          {call.replay && outcome !== "leaked" && outcome !== "timeout" && <p><strong>That was the moment that got past you before.</strong> This time you gave nothing away.</p>}
           {silent && <p><strong>Nobody whispered to her.</strong> She does what her family tells her. Try again, and help her this time.</p>}
         </div>
         {desk && <div className="desk"><h2>{desk.from}</h2><p>“{desk.text}”</p></div>}
@@ -55,10 +58,10 @@ export function Ending({ room, call, me, outcome, again, retry, took }: {
             {room.history.map((h) => <li key={h.attempt}>{h.name}, call {h.attempt}: <strong>{h.score ?? "no score"}</strong></li>)}
           </ul>
         )}
-        {retry && outcome === "leaked" && !waiting && (
+        {retry && call.canRetry && (
           <div>
-            <button className="primary large" onClick={retry}>Try that moment again</button>
-            <p className="hint">The same caller, from the line that worked. It isn’t scored.</p>
+            <button className={outcome === "leaked" ? "primary large" : "plain"} onClick={retry}>Try that moment again</button>
+            <p className="hint">The same caller, from the line that got past you. It isn’t scored.</p>
           </div>
         )}
         {again ? <button className={waiting || outcome === "leaked" ? "plain" : "primary large"} onClick={again}>Take another call</button>
@@ -70,6 +73,7 @@ export function Ending({ room, call, me, outcome, again, retry, took }: {
           ) : waiting ? <p className="hint">{room.traineeName} is answering a few questions about the call.</p>
           : <TakeTurn room={room} me={me} took={took} />}
         {call.coaching && <Coached coaching={call.coaching} />}
+        {!waiting && surprise}
         {!waiting && <NextSteps room={room} score={score} />}
       </div>
 
@@ -80,6 +84,7 @@ export function Ending({ room, call, me, outcome, again, retry, took }: {
             <h2>What the caller tried</h2>
             <dl>{used.map((t) => <div key={t}><dt className="trick">{TACTICS[t].name}</dt><dd>{TACTICS[t].tip}</dd></div>)}</dl>
             <p className="rule">If a real one calls: hang up, then ring back on a number you already have.</p>
+            {timeline}
           </div>
         )}
       {call.genuine && call.review && (
@@ -92,18 +97,19 @@ export function Ending({ room, call, me, outcome, again, retry, took }: {
             <li>They didn’t mind you telling your family.</li>
             <li>Sounding worried or rushed proves nothing. Urgent news can be true.</li>
           </ul>
+          {used.length === 0 && timeline}
         </div>
       )}
 
       {call.source && (
         <div className="alerts">
           <h2>This call came from a real warning</h2>
-          <p><a href={call.source.url} target="_blank" rel="noreferrer">{call.source.title}</a>, from the US Federal Trade Commission.</p>
+          <p><a href={call.source.url} target="_blank" rel="noreferrer">{call.source.title}</a>, from {publisher(call.source.url)}.</p>
         </div>
       )}
       {!call.source && !waiting && !!alerts?.length && (
         <div className="alerts">
-          <h2>Phone scams the FTC is warning about</h2>
+          <h2>Phone scams in official warnings</h2>
           <ul>{alerts.map((a) => <li key={a.url}><a href={a.url} target="_blank" rel="noreferrer">{a.title}</a></li>)}</ul>
         </div>
       )}

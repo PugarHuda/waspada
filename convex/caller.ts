@@ -14,7 +14,7 @@ export const model = {
   apiKey: process.env.ASSEMBLYAI_API_KEY,
 };
 
-const caller = new Agent({
+export const caller = new Agent({
   id: "practice-caller",
   name: "Practice caller",
   model,

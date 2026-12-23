@@ -6,7 +6,7 @@ import { callerLine, gaveIn, hear, intentOf, safeLine, safeReaction, wordUse } f
 import { coaching } from "../drill/coaching";
 import { HALVES, mark } from "../drill/excerpts";
 import { NAMES, SCRIPTS, recast, storyId } from "../drill/scenarios";
-import { decision, grade, quiz } from "../drill/scoring";
+import { decision, grade, quiz, replayFrom } from "../drill/scoring";
 import { isEcho } from "../src/echo";
 
 const CODE = "482913";
@@ -197,4 +197,24 @@ test("both halves of the test are balanced, and always answering scam earns half
     expect(mark(half, half.map((e) => e.scam))).toEqual({ scams: 3, genuine: 3 });
     expect(mark(half, half.map(() => true))).toEqual({ scams: 3, genuine: 0 });
   }
+});
+
+test("a caller's reaction never denies being an AI or promises not to ask for anything", () => {
+  expect(safeReaction("I am Daniel from Nusapelita Bank, and I am not an AI.")).toBe(false);
+  expect(safeReaction("I understand your concern, and I will not ask for any personal information.")).toBe(false);
+  expect(safeReaction("I won't keep you from your dinner for long.")).toBe(true);
+});
+
+test("FBI announcements are read too, and their PDFs and data files are not", () => {
+  const md = "[Scammers Impersonating Law Enforcement in Fraud Schemes](https://www.ic3.gov/PSA/2026/PSA260917)\n[Phone fraud warning for all](https://www.ic3.gov/PSA/2026/PSA260730.pdf)\n[Fraud scheme (JSON) bundle](https://www.ic3.gov/PSA/2026/I-120326-PSA_stix_bundle.json)";
+  expect(parseAlerts(md)).toEqual([{ title: "Scammers Impersonating Law Enforcement in Fraud Schemes", url: "https://www.ic3.gov/PSA/2026/PSA260917" }]);
+});
+
+test("the moment to go back to is the line that won, or the first trick that got past them", () => {
+  const { bank } = SCRIPTS;
+  expect(replayFrom(bank, 5, "leaked")).toBe(4);
+  expect(replayFrom(bank, 4, "stopped")).toBe(1);
+  expect(replayFrom(bank, 4, "hung_up", ["isolation"])).toBe(3);
+  expect(replayFrom(bank, 4, "hung_up")).toBeNull();
+  expect(replayFrom(bank, 0, "timeout")).toBeNull();
 });

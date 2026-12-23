@@ -7,20 +7,29 @@
 - **Repo:** https://github.com/PugarHuda/waspada
 - **Frontend:** Convex static hosting
 - **Convex deployment:** https://quirky-porpoise-190.convex.cloud
-- **Components:** @convex-dev/static-hosting, @convex-dev/presence, @convex-dev/rate-limiter
-- **Partner stack:** convex, firecrawl, mastra, assemblyai
+- **Components:** @convex-dev/static-hosting, @convex-dev/presence, @convex-dev/rate-limiter, @convex-dev/workflow
+- **Partner stack:** convex, firecrawl, mastra, assemblyai, sentry
 - **Convex features:** schema, indexes, realtime queries, mutations, actions, internal functions, scheduled functions, crons, file storage
 - **Auth:** none
 - **AI models:** qwen3.5-4b-32k-fast and gemma-4-31b (AssemblyAI LLM Gateway), assemblyai-stt-3-7-realtime-agent, assemblyai-tts-1-1
 - **Started:** 2026-12-22T05:17:10Z
-- **Last updated:** 2026-12-22T19:55:18Z
+- **Last updated:** 2026-12-23T07:09:38Z
 
 ## Partner evidence
 
-- **Convex:** live call state, family whispers, scheduled caller turns, presence, rate limits per family, daily cleanup (`convex/schema.ts`, `convex/calls.ts`, `convex/coach.ts`, `convex/model.ts`, `convex/rooms.ts`, `convex/crons.ts`, `convex/convex.config.ts`)
-- **Firecrawl:** reads the FTC phone-scam page daily, then each new warning in full to write a drill from (`convex/alerts.ts`, `convex/stories.ts`)
-- **Mastra:** one agent writes a drill from an FTC warning, a second refuses drafts that make no sense, and a third adds a live reaction to the caller's written line (`convex/stories.ts`, `drill/draft.ts`, `convex/caller.ts`)
-- **AssemblyAI:** text-to-speech for the caller's voice, streaming speech-to-text for spoken replies, and the LLM Gateway behind both Mastra agents (`convex/speech.ts`, `src/voice.ts`, `convex/caller.ts`)
+- **Convex:** live call state, family whispers, scheduled caller turns, presence, rate limits per family, daily cleanup, and a durable workflow that reads, writes, judges and saves each new drill (`convex/schema.ts`, `convex/calls.ts`, `convex/coach.ts`, `convex/model.ts`, `convex/rooms.ts`, `convex/crons.ts`, `convex/convex.config.ts`)
+- **Firecrawl:** reads the FTC and FBI warning pages daily, then each new warning in full to write a drill from (`convex/alerts.ts`, `convex/stories.ts`)
+- **Mastra:** one agent writes a drill from an official warning, a scorer refuses drafts that make no sense, another agent reacts live to what the person said, and a second scorer measures those reactions (`convex/stories.ts`, `drill/draft.ts`, `convex/caller.ts`, `convex/evals.ts`)
+- **AssemblyAI:** text-to-speech for the caller's voice, streaming speech-to-text for spoken replies with the caller, company and family word as key terms, and the LLM Gateway behind both Mastra agents (`convex/speech.ts`, `src/voice.ts`, `convex/caller.ts`)
+- **Sentry:** reports page faults, with the address, clicks and user removed because a room's code is in its address (`src/faults.ts`)
+
+## Where the rules live
+
+The AI never decides who wins. Plain code in `drill/`, shared by the server and
+the page, does: `engine.ts` spots a leaked code, even in words or split over two
+replies, and filters what the AI may say. `scoring.ts` sets the score and the
+line to replay. `callback.ts` decides who answers when someone rings back.
+`coaching.ts` scores the family's whispers. `npm test` covers them.
 
 ## Log
 
@@ -151,3 +160,23 @@ worked and answer it again. That try is never scored (`convex/calls.ts`,
 faults: on a laptop, Hang up was below the fold, and a microphone token could keep
 a session open for three hours. The button now stays in view, and sessions stop
 after seven minutes (`src/styles.css`, `convex/speech.ts`).
+
+### 2026-12-23 - caught off guard
+Real scams don't wait until someone is ready. A person can now agree to be rung
+at a random moment in the next ten minutes or hour, and the page rings
+(`convex/calls.ts`, `src/Surprise.tsx`). Each call ends with a timeline of the
+tricks, the family's whispers, and the best moment to have hung up
+(`src/Timeline.tsx`). Any trick that got past someone can be tried again, not only
+a lost call. There is also one short call a day and a card for the fridge, which
+leaves the family word off on purpose (`src/Today.tsx`).
+
+Drills now come from FBI warnings too. Writing one is a durable workflow with
+three tries. The scorer was tested on two bad drafts written by hand: one that
+muddled three stories got 0, and one that didn't match its warning got 0.75. Both
+are below the pass mark (`convex/alerts.ts`, `convex/stories.ts`).
+
+Twelve awkward replies were put to the live-reaction agent. It once said "I am not
+an AI" and once promised not to ask for personal information, which a scammer
+shouldn't get to say. Code now refuses both. In the last run nine reactions were
+used, scoring 0.94 out of 1 for picking up what was said, and three were refused
+(`convex/evals.ts`, `drill/engine.ts`).

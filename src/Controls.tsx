@@ -111,7 +111,7 @@ export function TraineeControls({ room, call, secret }: { room: Room; call: Call
       )}
       <Screen call={call} giveIn={() => giveIn(args).catch((e) => setError(message(e)))} />
       {room.word && <p className="word">Your pretend family word is <strong>{room.word}</strong></p>}
-      {room.voiceReady && <Microphone args={args} send={send} />}
+      {room.voiceReady && <Microphone args={args} send={send} terms={[room.word, call.caller, call.org, "family word", "hang up", "ring you back", "press send", "press allow"].filter((t) => t !== null)} />}
       <form className="reply" onSubmit={(e) => { e.preventDefault(); send(text); setText(""); }}>
         <label htmlFor="reply">Your reply</label>
         <div className="row">
@@ -129,7 +129,7 @@ export function TraineeControls({ room, call, secret }: { room: Room; call: Call
   );
 }
 
-function Microphone({ args, send }: { args: { code: string; key: string }; send: (t: string) => void }) {
+function Microphone({ args, send, terms }: { args: { code: string; key: string }; send: (t: string) => void; terms: string[] }) {
   const token = useAction(api.speech.token);
   const mic = useRef<Mic | null>(null);
   const gone = useRef(false);
@@ -148,7 +148,7 @@ function Microphone({ args, send }: { args: { code: string; key: string }; send:
     try {
       const t = await token(args);
       if (!t) throw new Error("no token");
-      const opened = await listen(t, {
+      const opened = await listen(t, terms, {
         partial: setPartial,
         final: (words) => { setPartial(""); send(words); },
         closed: () => { setPartial(""); setState("off"); },

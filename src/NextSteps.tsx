@@ -38,28 +38,31 @@ export function NextSteps({ room, score }: { room: Room; score: number | null })
     catch { setNote(`${text} ${url}`); }
   };
   const remind = () => {
-    const start = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+    // Wider gaps each time: practice that is spread out is forgotten more slowly.
     const event = [
-      "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Waspada//EN", "BEGIN:VEVENT",
-      `UID:${crypto.randomUUID()}@waspada`, `DTSTAMP:${stamp(new Date())}`, `DTSTART:${stamp(start)}`, "DURATION:PT10M",
-      "RRULE:FREQ=MONTHLY;COUNT=6", "SUMMARY:Practise a scam call with the family", `DESCRIPTION:${location.origin}`,
-      "END:VEVENT", "END:VCALENDAR",
+      "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Waspada//EN",
+      ...[1, 7, 30, 90].flatMap((days) => [
+        "BEGIN:VEVENT", `UID:${crypto.randomUUID()}@waspada`, `DTSTAMP:${stamp(new Date())}`,
+        `DTSTART:${stamp(new Date(Date.now() + days * 24 * 60 * 60 * 1000))}`, "DURATION:PT10M",
+        "SUMMARY:Practise a scam call with the family", `DESCRIPTION:${location.origin}`, "END:VEVENT",
+      ]),
+      "END:VCALENDAR",
     ].join("\r\n");
     const link = document.createElement("a");
     link.href = URL.createObjectURL(new Blob([event], { type: "text/calendar" }));
     link.download = "waspada-practice.ics";
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-    setNote("Open the downloaded file to add six monthly reminders.");
+    setNote("Open the downloaded file to add reminders for tomorrow, next week, next month and three months from now.");
   };
   const testing = sessionStorage.getItem("waspada:test-room") === room.code;
   return (
     <div className="next">
       {testing && <p><a href="#/test">Back to the test</a> once you’ve taken two practice calls.</p>}
-      <p><strong>Before you go:</strong> agree on a family word. If a relative calls in trouble, ask for it. Say it out loud, don’t type it here.</p>
+      <p><strong>Before you go:</strong> agree on a family word. If a relative calls in trouble, ask for it. Say it out loud, don’t type it here. <a href="#/card">Print a card for the fridge</a>.</p>
       <div className="row">
         {score !== null && !room.isDemo && <button className="plain" onClick={share}>Share the result</button>}
-        <button className="plain" onClick={remind}>Remind us monthly</button>
+        <button className="plain" onClick={remind}>Remind us to practise</button>
       </div>
       <p className="hint" role="status">{note}</p>
     </div>

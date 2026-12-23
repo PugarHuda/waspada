@@ -20,11 +20,12 @@ No phone number is ever dialled. The bank, the courier, the clinic and the code 
 
 | Part | What it does | Where |
 |---|---|---|
-| Convex | Holds the call, pushes every line and whisper to every screen, schedules the caller's turns, limits use per family, deletes drills after a day | `convex/calls.ts`, `convex/coach.ts`, `convex/model.ts` |
-| Firecrawl | Reads the US FTC phone-scam page daily, then each new warning in full. Warnings that couldn't be a phone call are skipped | `convex/alerts.ts` |
-| Mastra + AssemblyAI LLM Gateway | One agent turns a warning into a new drill, a second checks that it makes sense, and a third reacts to what the person just said | `convex/stories.ts`, `drill/draft.ts`, `convex/caller.ts` |
+| Convex | Holds the call, pushes every line and whisper to every screen, schedules the caller's turns, limits use per family, deletes drills after a day. A durable workflow reads, writes, judges and saves each new drill | `convex/calls.ts`, `convex/coach.ts`, `convex/model.ts`, `convex/alerts.ts` |
+| Firecrawl | Reads the US FTC and FBI scam warnings daily, then each new warning in full. Warnings that couldn't be a phone call are skipped | `convex/alerts.ts` |
+| Mastra + AssemblyAI LLM Gateway | One agent turns a warning into a new drill, a scorer refuses it if it makes no sense, and another agent reacts to what the person just said. A second scorer measures those reactions: `npx convex run evals:reactions` | `convex/stories.ts`, `drill/draft.ts`, `convex/caller.ts`, `convex/evals.ts` |
 | AssemblyAI text-to-speech | Gives each caller and Grandma Sari a natural voice. A line is spoken once, kept in Convex storage and played on every screen | `convex/speech.ts`, `src/useCallSound.ts` |
-| AssemblyAI streaming | Turns spoken replies into text, using a one-minute token. You can talk over the caller to cut them off | `convex/speech.ts`, `src/voice.ts`, `src/echo.ts` |
+| AssemblyAI streaming | Turns spoken replies into text, using a one-minute token. The caller, the company and the family word are sent as key terms. You can talk over the caller to cut them off | `convex/speech.ts`, `src/voice.ts`, `src/echo.ts` |
+| Sentry | Reports page faults, without the address, clicks or user | `src/faults.ts` |
 
 The AI never runs the drill. The order of the tricks, the score and the check for a leaked code are plain code (`drill/`). Every AI line is checked before use: real organisations, links, numbers, payments and passwords are refused, and a written line takes its place. The line that asks for the code, the transfer or the screen is never written by AI.
 
@@ -34,7 +35,13 @@ The AI never runs the drill. The order of the tricks, the score and the check fo
 
 **The family word.** Each family gets a pretend word. Ask a "relative" for it: a real one knows it, and a scammer tries to get it out of you.
 
-**Trying again.** If the caller wins, you can go back to the exact line that worked and answer it differently. That second go is never scored.
+**Caught off guard.** Agree to be rung in the next ten minutes or hour, then get on with something else. The page rings at a random moment. It has to stay open, because no real phone number is ever used.
+
+**The timeline.** After the questions you see when each trick landed, when the family stepped in, and the best moment to have hung up.
+
+**Trying again.** If a trick got past you, you can go back to that exact line and answer it differently. That second go is never scored.
+
+**Between calls.** [Today's call](https://quirky-porpoise-190.convex.site/#/today) is one short call a day. [The card](https://quirky-porpoise-190.convex.site/#/card) is for the fridge, and leaves the family word off on purpose. Calendar reminders come after a day, a week, a month and three months.
 
 **Silence.** If you say nothing, the caller asks if you're there, then carries on, as a real one would.
 
@@ -63,7 +70,7 @@ It works without API keys, on the written script, with typed replies and the bro
 
 ## Privacy
 
-Drills need no account and are deleted after 24 hours. Your last score and the tricks you missed stay in your own browser, and one press forgets them. The test keeps scores only, with no name attached. Long numbers other than the practice code are masked before they are saved. Replies go to AssemblyAI when its key is set, as audio only while the microphone is on. The caller's lines go there to be voiced, and the recordings are deleted after a day too.
+Drills need no account and are deleted after 24 hours. Your last score and the tricks you missed stay in your own browser, and one press forgets them. The test keeps scores only, with no name attached. Long numbers other than the practice code are masked before they are saved. Replies go to AssemblyAI when its key is set, as audio only while the microphone is on. The caller's lines go there to be voiced, and the recordings are deleted after a day too. If the page breaks, Sentry gets the error itself, without the page address, your clicks or your name.
 
 ## License
 

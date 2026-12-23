@@ -18,6 +18,7 @@ export type Mic = { stop: () => void };
 
 export async function listen(
   token: string,
+  terms: string[],
   on: { partial: (text: string) => void; final: (text: string) => void; closed: () => void },
 ): Promise<Mic> {
   const stream = await navigator.mediaDevices.getUserMedia({
@@ -27,6 +28,8 @@ export async function listen(
   const query = new URLSearchParams({
     sample_rate: String(SAMPLE_RATE),
     speech_model: "assemblyai-stt-3-7-realtime-agent",
+    // The words the score depends on: the family word, who is calling, and the ways to end or lose the call.
+    keyterms_prompt: JSON.stringify(terms),
     token,
   });
   const socket = new WebSocket(`wss://streaming.assemblyai.com/v3/ws?${query}`);

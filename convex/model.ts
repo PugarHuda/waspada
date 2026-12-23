@@ -77,9 +77,8 @@ export async function startCall(ctx: MutationCtx, room: Doc<"rooms">, lastMissed
   await ringPhone(ctx, room._id, callId, 0);
 }
 
-/** The same caller, picking up at the line that worked on them. */
-export async function replayCall(ctx: MutationCtx, { roomId, attempt, trainee, script, trap, linesDelivered }: Doc<"calls">) {
-  const index = Math.max(0, linesDelivered - 1);
+/** The same caller, picking up at the line that got past them. */
+export async function replayCall(ctx: MutationCtx, { roomId, attempt, trainee, script, trap }: Doc<"calls">, index: number) {
   const callId = await ctx.db.insert("calls", { roomId, attempt, trainee, script, trap, ...fresh(), linesDelivered: index, replay: true });
   await ringPhone(ctx, roomId, callId, index);
 }
@@ -87,7 +86,7 @@ export async function replayCall(ctx: MutationCtx, { roomId, attempt, trainee, s
 const fresh = () => ({ practiceCode: String(100000 + randomInt(900000)), heard: "", callerBusy: true, verified: false, startedAt: Date.now() });
 
 async function ringPhone(ctx: MutationCtx, roomId: Id<"rooms">, callId: Id<"calls">, index: number) {
-  await ctx.db.patch(roomId, { currentCall: callId });
+  await ctx.db.patch(roomId, { currentCall: callId, expecting: undefined, ringing: undefined });
   await ctx.scheduler.runAfter(1200, internal.calls.deliver, { callId, index });
   await ctx.scheduler.runAfter(CALL_LIMIT_MS, internal.calls.expire, { callId });
 }

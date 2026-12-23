@@ -15,6 +15,7 @@ import type * as calls from "../calls.js";
 import type * as coach from "../coach.js";
 import type * as crons from "../crons.js";
 import type * as demo from "../demo.js";
+import type * as evals from "../evals.js";
 import type * as limits from "../limits.js";
 import type * as model from "../model.js";
 import type * as rooms from "../rooms.js";
@@ -36,6 +37,7 @@ declare const fullApi: ApiFromModules<{
   coach: typeof coach;
   crons: typeof crons;
   demo: typeof demo;
+  evals: typeof evals;
   limits: typeof limits;
   model: typeof model;
   rooms: typeof rooms;
@@ -74,4 +76,5 @@ export declare const components: {
   staticHosting: import("@convex-dev/static-hosting/_generated/component.js").ComponentApi<"staticHosting">;
   presence: import("@convex-dev/presence/_generated/component.js").ComponentApi<"presence">;
   rateLimiter: import("@convex-dev/rate-limiter/_generated/component.js").ComponentApi<"rateLimiter">;
+  workflow: import("@convex-dev/workflow/_generated/component.js").ComponentApi<"workflow">;
 };

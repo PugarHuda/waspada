@@ -65,6 +65,9 @@ export default defineSchema({
     // A pretend family word, so nobody types their real one.
     word: v.optional(v.string()),
     currentCall: v.optional(v.id("calls")),
+    // A surprise call they agreed to: which one, and whether it is ringing now.
+    expecting: v.optional(v.number()),
+    ringing: v.optional(v.boolean()),
   }).index("by_code", ["code"]),
 
   calls: defineTable({

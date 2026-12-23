@@ -5,6 +5,7 @@ import { Cord } from "./Cord";
 import { RoomPage } from "./Drill";
 import { WallPhone } from "./Phone";
 import { Study } from "./Study";
+import { Card, Today } from "./Today";
 import { Problem, TACTICS, go, message, useDemo } from "./shared";
 
 function useHash() {
@@ -26,7 +27,7 @@ export function App() {
         <a href="#/" className="brand">Waspada</a>
         <span className="brand-note">Indonesian for “stay alert”</span>
       </header>
-      <main>{code ? <RoomPage key={code} code={code} /> : path === "judges" ? <Judges /> : path === "test" ? <Study /> : <Home />}</main>
+      <main>{code ? <RoomPage key={code} code={code} /> : path === "judges" ? <Judges /> : path === "test" ? <Study /> : path === "today" ? <Today /> : path === "card" ? <Card /> : <Home />}</main>
     </>
   );
 }
@@ -90,6 +91,8 @@ function Home() {
 
       <p className="invite-test"><a href="#/test">Could you tell a scam from a real call?</a> Take the ten-minute test, before and after practising.</p>
 
+      <p className="more"><a href="#/today">Try today’s call</a>, one short one a day. Or <a href="#/card">print a card for the fridge</a>.</p>
+
       <section className="tricks">
         <h2>Six tricks to listen for</h2>
         <dl>{Object.values(TACTICS).map((t) => <div key={t.name}><dt className="trick">{t.name}</dt><dd>{t.tip}</dd></div>)}</dl>
@@ -112,7 +115,7 @@ function Judges() {
       <button className="stop" onClick={demo.play} disabled={demo.busy}>{demo.busy ? "Connecting…" : "Start the call"}</button>
       <Problem text={demo.error} />
       <p>Can’t play it now? <a href="/demo.mp4">Watch a one-minute recording</a> of a real run.</p>
-      <p>To play the other side, <a href="#/">take a practice call</a>. From the second call on, some callers are genuine, some want a transfer or control of your screen, some say they’re family, and some stories come from FTC warnings. <a href="#/test">The test</a> measures whether practising helps.</p>
+      <p>To play the other side, <a href="#/">take a practice call</a>. From the second call on, some callers are genuine, some want a transfer or control of your screen, some say they’re family, and some stories come from FTC and FBI warnings. <a href="#/test">The test</a> measures whether practising helps.</p>
     </section>
   );
 }

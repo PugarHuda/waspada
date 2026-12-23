@@ -15,7 +15,9 @@
     "@convex-dev/presence": "^0.4.1",
     "@convex-dev/rate-limiter": "^0.5.0",
     "@convex-dev/static-hosting": "^0.2.2",
+    "@convex-dev/workflow": "^0.5.1",
     "@mastra/core": "^1.91.0",
+    "@sentry/react": "^11.29.0",
     "convex": "^1.52.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
