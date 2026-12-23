@@ -234,4 +234,10 @@ dd { margin: 0.25rem 0 0; }
   .bar { position: fixed; inset: auto 0 0; z-index: 2; padding: 0.7rem 1rem 1.3rem; background: color-mix(in oklab, var(--wall), #f7cabd var(--heat, 0%)); }
   .cut { font-size: 1.9rem; padding: 1.1rem; box-shadow: 0 7px 0 #7f0f23; }
 }
+/* Laptops: the cord moves up between the two names, so the caller's words stay on screen. */
+@media (min-width: 68rem) and (max-height: 54rem) {
+  body:has(.drill[data-live="true"]) .top { display: none; }
+  .cord:is(.drill > *) { width: calc(100% - 34rem); height: 6.2rem; margin: -3.6rem auto 0.6rem; }
+  .drill[data-live="true"] .talk { max-height: max(17rem, calc(100vh - 15rem)); }
+}
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

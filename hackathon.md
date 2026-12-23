@@ -139,3 +139,8 @@ The before-and-after test is now heard, not read, because the skill is for phone
 calls. Nobody had finished the earlier version, so no results were lost
 (`convex/study.ts`, `src/Study.tsx`). The README now credits ScamPilot, a study
 that had the idea of advising a scam's target first.
+
+Recording a demo on a laptop-sized screen showed that the caller's newest words were
+below the fold. The cord now sits between the two names on short screens, so the
+words, the trick and the whispers fit together (`src/styles.css`). The recording is
+an unedited run on the live site, with captions added (`public/demo.mp4`).

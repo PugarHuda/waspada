@@ -111,6 +111,7 @@ function Judges() {
       </ol>
       <button className="stop" onClick={demo.play} disabled={demo.busy}>{demo.busy ? "Connecting…" : "Start the call"}</button>
       <Problem text={demo.error} />
+      <p>Can’t play it now? <a href="/demo.mp4">Watch a one-minute recording</a> of a real run.</p>
       <p>To play the other side, <a href="#/">take a practice call</a>. From the second call on, some callers are genuine, some want a transfer or control of your screen, some say they’re family, and some stories come from FTC warnings. <a href="#/test">The test</a> measures whether practising helps.</p>
     </section>
   );
