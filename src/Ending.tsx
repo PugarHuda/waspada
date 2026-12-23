@@ -9,8 +9,8 @@ import { TACTICS, go, useDemo, type Call, type Room } from "./shared";
 import { NextSteps, TakeTurn } from "./NextSteps";
 import { verdict } from "./verdict";
 
-export function Ending({ room, call, me, outcome, again, took }: {
-  room: Room; call: Call; me: string; outcome: Outcome; again?: () => void; took: (key: string) => void;
+export function Ending({ room, call, me, outcome, again, retry, took }: {
+  room: Room; call: Call; me: string; outcome: Outcome; again?: () => void; retry?: () => void; took: (key: string) => void;
 }) {
   const { title, body } = verdict(room.traineeName, call, outcome, me);
   const alerts = useQuery(api.alerts.latest);
@@ -18,7 +18,7 @@ export function Ending({ room, call, me, outcome, again, took }: {
   const used = [...new Set(call.messages.flatMap((m) => (m.tactic ? [m.tactic] : [])))];
   const score = call.decision === null ? null : call.decision + (call.review?.points ?? 0);
   const desk = call.messages.find((m) => m.role === "desk");
-  const waiting = !call.review && outcome !== "timeout";
+  const waiting = !call.review && !call.replay && outcome !== "timeout";
   // Most first-time visitors only listen, and never learn that she would have listened to them.
   const silent = room.isDemo && outcome === "leaked" && !call.messages.some((m) => m.role === "family");
 
@@ -35,6 +35,7 @@ export function Ending({ room, call, me, outcome, again, took }: {
           <p>{body}</p>
           {call.wordUse === "told" && <p>The family word was said out loud before the caller proved they knew it. Ask for it, and let them say it.</p>}
           {call.wordUse === "asked" && <p>Asking for the family word was a good move. Only real family can answer.</p>}
+          {call.replay && outcome !== "leaked" && outcome !== "timeout" && <p><strong>This is the moment that caught you before.</strong> This time it didn’t.</p>}
           {silent && <p><strong>Nobody whispered to her.</strong> She does what her family tells her. Try again, and help her this time.</p>}
         </div>
         {desk && <div className="desk"><h2>{desk.from}</h2><p>“{desk.text}”</p></div>}
@@ -54,7 +55,13 @@ export function Ending({ room, call, me, outcome, again, took }: {
             {room.history.map((h) => <li key={h.attempt}>{h.name}, call {h.attempt}: <strong>{h.score ?? "no score"}</strong></li>)}
           </ul>
         )}
-        {again ? <button className={waiting ? "plain" : "primary large"} onClick={again}>Take another call</button>
+        {retry && outcome === "leaked" && !waiting && (
+          <div>
+            <button className="primary large" onClick={retry}>Try that moment again</button>
+            <p className="hint">The same caller, from the line that worked. It isn’t scored.</p>
+          </div>
+        )}
+        {again ? <button className={waiting || outcome === "leaked" ? "plain" : "primary large"} onClick={again}>Take another call</button>
           : room.isDemo ? (
             <div className="row">
               <button className={waiting ? "plain" : "primary large"} onClick={() => go("/")}>Practise with your family</button>

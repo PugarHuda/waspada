@@ -144,3 +144,10 @@ Recording a demo on a laptop-sized screen showed that the caller's newest words 
 below the fold. The cord now sits between the two names on short screens, so the
 words, the trick and the whispers fit together (`src/styles.css`). The recording is
 an unedited run on the live site, with captions added (`public/demo.mp4`).
+
+Losing is when people learn most, so they can now go back to the exact line that
+worked and answer it again. That try is never scored (`convex/calls.ts`,
+`convex/model.ts`). Playing every path in hidden browsers turned up two more
+faults: on a laptop, Hang up was below the fold, and a microphone token could keep
+a session open for three hours. The button now stays in view, and sessions stop
+after seven minutes (`src/styles.css`, `convex/speech.ts`).

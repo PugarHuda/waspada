@@ -84,6 +84,8 @@ export default defineSchema({
     callerBusy: v.boolean(),
     verified: v.boolean(),
     rang: v.optional(rang),
+    // A second go at the moment that caught them. Never scored.
+    replay: v.optional(v.boolean()),
     // The family word: did they ask for it, or give it away?
     wordUse: v.optional(v.union(v.literal("asked"), v.literal("told"))),
     startedAt: v.number(),

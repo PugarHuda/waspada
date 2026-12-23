@@ -289,3 +289,31 @@ test("what the browser remembers is asked about again in a new room", async () =
   await t.mutation(api.calls.start, { code, key, missed: ["fear"] });
   expect(await t.run(async (ctx) => (await ctx.db.query("calls").first())!.focus)).toEqual(["fear"]);
 });
+
+test("after losing, the same moment can be tried again, and that try is never scored", async () => {
+  const t = setup();
+  const { code, key } = await liveRoom(t);
+  const view = async () => (await t.query(api.rooms.view, { code, key }))!;
+  await t.mutation(api.calls.say, { code, key, text: "Hmm" });
+  vi.advanceTimersByTime(1200);
+  await t.finishInProgressScheduledFunctions();
+  await t.mutation(api.calls.say, { code, key, text: (await view()).call!.practiceCode! });
+  const lost = (await view()).call!;
+  // Not before the questions, because the answers would be lost.
+  await t.mutation(api.calls.replay, { code, key });
+  expect((await view()).call!.id).toBe(lost.id);
+  await t.mutation(api.coach.answer, { code, key, saidGenuine: false, picks: lost.questions!.map(() => "none" as const) });
+  await expect(t.mutation(api.calls.replay, { code, key: "guess" })).rejects.toThrow();
+  await t.mutation(api.calls.replay, { code, key });
+  vi.advanceTimersByTime(1300);
+  await t.finishInProgressScheduledFunctions();
+  const again = (await view()).call!;
+  expect(again.id).not.toBe(lost.id);
+  expect(again.messages.map((m) => m.text)).toEqual([SCRIPTS.bank.lines[1].text]);
+  await t.mutation(api.calls.hangUp, { code, key });
+  const after = await view();
+  expect(after.call).toMatchObject({ outcome: "hung_up", decision: null, replay: true, genuine: false, questions: null });
+  expect(after.history).toHaveLength(1);
+  await t.mutation(api.calls.start, { code, key });
+  expect((await view()).call).toMatchObject({ attempt: 2, replay: false });
+});

@@ -60,7 +60,7 @@ async function pickScript(ctx: MutationCtx, heard: Script[]): Promise<Script> {
 }
 
 export async function startCall(ctx: MutationCtx, room: Doc<"rooms">, lastMissed?: Tactic[]) {
-  const before = await ctx.db.query("calls").withIndex("by_room", (q) => q.eq("roomId", room._id)).order("desc").take(20);
+  const before = (await ctx.db.query("calls").withIndex("by_room", (q) => q.eq("roomId", room._id)).order("desc").take(20)).filter((c) => !c.replay);
   const script = await pickScript(ctx, before.map((c) => c.script));
   const traps: Trap[] = ["code", "transfer", "remote"];
   const callId = await ctx.db.insert("calls", {
@@ -71,15 +71,24 @@ export async function startCall(ctx: MutationCtx, room: Doc<"rooms">, lastMissed
     focus: before.find((c) => c.trainee === room.traineeName)?.review?.missed ?? lastMissed,
     script,
     trap: script.genuine ? traps[randomInt(3)] : (script.trap ?? "code"),
-    practiceCode: String(100000 + randomInt(900000)),
-    heard: "",
+    ...fresh(),
     linesDelivered: 0,
-    callerBusy: true,
-    verified: false,
-    startedAt: Date.now(),
   });
-  await ctx.db.patch(room._id, { currentCall: callId });
-  await ctx.scheduler.runAfter(1200, internal.calls.deliver, { callId, index: 0 });
+  await ringPhone(ctx, room._id, callId, 0);
+}
+
+/** The same caller, picking up at the line that worked on them. */
+export async function replayCall(ctx: MutationCtx, { roomId, attempt, trainee, script, trap, linesDelivered }: Doc<"calls">) {
+  const index = Math.max(0, linesDelivered - 1);
+  const callId = await ctx.db.insert("calls", { roomId, attempt, trainee, script, trap, ...fresh(), linesDelivered: index, replay: true });
+  await ringPhone(ctx, roomId, callId, index);
+}
+
+const fresh = () => ({ practiceCode: String(100000 + randomInt(900000)), heard: "", callerBusy: true, verified: false, startedAt: Date.now() });
+
+async function ringPhone(ctx: MutationCtx, roomId: Id<"rooms">, callId: Id<"calls">, index: number) {
+  await ctx.db.patch(roomId, { currentCall: callId });
+  await ctx.scheduler.runAfter(1200, internal.calls.deliver, { callId, index });
   await ctx.scheduler.runAfter(CALL_LIMIT_MS, internal.calls.expire, { callId });
 }
 
@@ -88,7 +97,7 @@ export async function endCall(ctx: MutationCtx, call: Doc<"calls">, ending: Outc
   const how = call.linesDelivered === 0 ? "timeout" : ending;
   await ctx.db.patch(call._id, {
     outcome: how,
-    decision: decision(how, call.script, call.linesDelivered, call.verified, call.rang),
+    decision: call.replay ? undefined : decision(how, call.script, call.linesDelivered, call.verified, call.rang),
     endedAt: Date.now(),
     callerBusy: false,
     stoppedBy,

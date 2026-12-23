@@ -34,6 +34,8 @@ The AI never runs the drill. The order of the tricks, the score and the check fo
 
 **The family word.** Each family gets a pretend word. Ask a "relative" for it: a real one knows it, and a scammer tries to get it out of you.
 
+**Trying again.** If the caller wins, you can go back to the exact line that worked and answer it differently. That second go is never scored.
+
 **Silence.** If you say nothing, the caller asks if you're there, then carries on, as a real one would.
 
 **Three ways to lose.** Callers may be after a code, a transfer or control of the screen. Honest callers share the same names, companies and pretend screens, and some bring urgent news. What gives a scam away is what it asks for.

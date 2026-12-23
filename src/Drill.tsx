@@ -43,7 +43,7 @@ function Drill({ room, secret, me, rename, took }: {
   const { call, isTrainee, code } = room;
   const [visit] = useState(() => crypto.randomUUID().slice(0, 8));
   const present = usePresence(api.rooms, code, `${isTrainee ? "trainee" : "family"}|${visit}|${isTrainee ? room.traineeName : me}`) ?? [];
-  const watchers = present.filter((p) => p.online && p.userId.startsWith("family|")).map((p) => p.userId.split("|")[2]);
+  const watchers = present.filter((p) => p.online && p.userId.startsWith("family|")).map((p) => p.userId.split("|")[2]?.slice(0, 24));
   const start = useMutation(api.calls.start);
   const [sound, setSound] = useState(isTrainee || room.isDemo);
   const live = !!call && !call.outcome;
@@ -63,9 +63,13 @@ function Drill({ room, secret, me, rename, took }: {
     if (secret) void start({ code, key: secret, missed: recall(room.traineeName)?.missed });
   };
 
+  const replay = useMutation(api.calls.replay);
+  const retry = () => { unlock(); if (secret) void replay({ code, key: secret }); };
+
   if (!call) return <Lobby room={room} watchers={watchers} me={me} rename={rename} begin={begin} />;
   return (
     <div className="drill" data-live={live} data-watching={!isTrainee}>
+      {live && <h1 className="unseen">Call from {call.caller}</h1>}
       <div className="line">
         <p><strong>{call.caller}</strong><span>claims to be from {call.org}</span></p>
         <p><strong>{room.traineeName}</strong><span>{watchers.length ? `${watchers.length} watching` : "nobody watching yet"}</span></p>
@@ -79,7 +83,7 @@ function Drill({ room, secret, me, rename, took }: {
         </p>
       )}
 
-      {call.outcome && <Ending room={room} call={call} me={me} outcome={call.outcome} again={isTrainee ? begin : undefined} took={took} />}
+      {call.outcome && <Ending room={room} call={call} me={me} outcome={call.outcome} again={isTrainee ? begin : undefined} retry={isTrainee ? retry : undefined} took={took} />}
 
       <div className="stage">
         <div>

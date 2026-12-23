@@ -21,6 +21,7 @@ export const callView = v.object({
   review: v.union(review, v.null()),
   stoppedBy: v.union(v.string(), v.null()),
   rang: v.union(rang, v.null()),
+  replay: v.boolean(),
   wordUse: v.union(v.literal("asked"), v.literal("told"), v.null()),
   seconds: v.union(v.number(), v.null()),
   // Withheld until the questions are answered.
@@ -48,7 +49,7 @@ export const callView = v.object({
 
 export async function showCall(ctx: QueryCtx, call: Doc<"calls">, messages: Doc<"messages">[], isTrainee: boolean, isDemo: boolean) {
   const { script, outcome: how } = call;
-  const revealed = how === "timeout" || !!call.review;
+  const revealed = how === "timeout" || !!call.review || (!!how && !!call.replay);
   // Spotting the trick is the exercise, so whoever answers the questions sees no labels before that.
   const labels = revealed || (how ? !isTrainee && !isDemo : !isTrainee);
   const answers = !!how && !revealed && (isTrainee || isDemo);
@@ -67,11 +68,12 @@ export async function showCall(ctx: QueryCtx, call: Doc<"calls">, messages: Doc<
     review: call.review ?? null,
     stoppedBy: call.stoppedBy ?? null,
     rang: call.rang ?? null,
+    replay: !!call.replay,
     wordUse: call.wordUse ?? null,
     seconds: call.endedAt ? Math.round((call.endedAt - call.startedAt) / 1000) : null,
     genuine: revealed ? script.genuine : null,
     source: revealed ? (script.source ?? null) : null,
-    coaching: how && revealed ? coaching(messages, script.genuine, how) : null,
+    coaching: how && revealed && !call.replay ? coaching(messages, script.genuine, how) : null,
     questions: answers
       ? quiz(script, call.linesDelivered, call.focus).map((q) => ({ line: script.lines[q.index].text, options: q.options }))
       : null,

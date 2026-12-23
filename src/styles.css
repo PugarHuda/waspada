@@ -18,6 +18,7 @@ h1, h2, .brand, .stop, .now strong, .score-number { font-family: "Bricolage Grot
 h1 { font-size: clamp(2.3rem, 6.4vw, 4.6rem); line-height: 0.98; letter-spacing: -0.025em; font-weight: 800; margin: 0; text-wrap: balance; }
 h2 { font-size: 1.6rem; line-height: 1.1; font-weight: 700; margin: 0 0 0.8rem; }
 p { margin: 0; }
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 a { color: var(--enamel); }
 :focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
 
@@ -111,6 +112,8 @@ aside { display: grid; gap: 1.1rem; position: sticky; top: 1rem; }
 .check { display: flex; align-items: center; gap: 0.6rem; font-weight: 400; margin: 0; min-height: 2.75rem; }
 .check input { width: 1.4rem; height: 1.4rem; accent-color: var(--enamel); }
 
+/* Hanging up must never need a scroll. */
+.bar { position: sticky; bottom: 0; z-index: 2; padding: 0.6rem 0 1rem; background: color-mix(in oklab, var(--wall), #f7cabd var(--heat, 0%)); transition: background-color 900ms; }
 .talk { list-style: none; margin: 0; padding: 0 0.2rem; display: grid; gap: 1.1rem; }
 .drill[data-live="true"] .talk { max-height: max(17rem, calc(100vh - 25rem)); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--quiet) transparent; }
 .talk li { max-width: 34rem; display: grid; gap: 0.25rem; justify-items: start; }

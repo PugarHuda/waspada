@@ -64,7 +64,7 @@ export const answer = mutation({
     // Grandma Sari isn't real, so in the demo the visitor answers for her.
     if (!room || (!room.isDemo && room.traineeKey !== key)) throw new ConvexError("Only the person practising can do that.");
     const call = room.currentCall && (await ctx.db.get(room.currentCall));
-    if (!call || !call.outcome || call.outcome === "timeout" || call.review) return null;
+    if (!call || !call.outcome || call.outcome === "timeout" || call.review || call.replay) return null;
     if (picks.length !== quiz(call.script, call.linesDelivered, call.focus).length) throw new ConvexError("Answer every question first.");
     await ctx.db.patch(call._id, { review: { saidGenuine, ...grade(call.script, call.linesDelivered, saidGenuine, picks, call.focus) } });
     return null;
@@ -79,7 +79,7 @@ export const takeTurn = mutation({
     const room = await roomByCode(ctx, code);
     const call = room?.currentCall && (await ctx.db.get(room.currentCall));
     // Never during a call, nor while the last person is still answering their questions.
-    if (!room || room.isDemo || !call || !call.outcome || !(call.review || call.outcome === "timeout")) {
+    if (!room || room.isDemo || !call || !call.outcome || !(call.review || call.replay || call.outcome === "timeout")) {
       throw new ConvexError("The phone isn't free yet. Wait for this turn to finish.");
     }
     const traineeKey = crypto.randomUUID();

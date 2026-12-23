@@ -59,7 +59,7 @@ export const view = query({
       voiceReady: !!process.env.ASSEMBLYAI_API_KEY,
       word: room.word ?? null,
       call: call && (await showCall(ctx, call, messages, isTrainee, room.isDemo)),
-      history: calls.reverse().filter((c) => c.outcome).map((c) => ({
+      history: calls.reverse().filter((c) => c.outcome && !c.replay).map((c) => ({
         attempt: c.attempt,
         name: c.trainee ?? room.traineeName,
         score: c.decision === undefined ? null : c.decision + (c.review?.points ?? 0),

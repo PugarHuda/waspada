@@ -93,7 +93,8 @@ export const token = action({
     const res = await fetch("https://token.assemblyai.com/v1/token", {
       method: "POST",
       headers: { Authorization: apiKey, "Content-Type": "application/json" },
-      body: JSON.stringify({ product: "streaming", expires_in_seconds: 60 }),
+      // A call lasts six minutes at most. Without a cap, one token could stream for three hours.
+      body: JSON.stringify({ product: "streaming", expires_in_seconds: 60, max_session_duration_seconds: 420 }),
     });
     if (!res.ok) {
       console.warn("AssemblyAI token failed:", res.status);

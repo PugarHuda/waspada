@@ -8,7 +8,7 @@ import { DEMO_NAME } from "./demo";
 import { callerLine, gaveIn, hear, intentOf, nudge, wordUse } from "../drill/engine";
 import { FAMILY } from "../drill/scenarios";
 import { limits } from "./limits";
-import { endCall, liveCall, recentMessages, requireTrainee, ringBack, startCall } from "./model";
+import { endCall, liveCall, recentMessages, replayCall, requireTrainee, ringBack, startCall } from "./model";
 import { rang, tactic } from "./schema";
 import { voiceLine } from "./speech";
 
@@ -57,6 +57,18 @@ export const start = mutation({
   handler: async (ctx, { code, key, missed }) => {
     const room = await requireTrainee(ctx, code, key);
     if (!(await liveCall(ctx, room))) await startCall(ctx, room, missed?.slice(0, 6));
+    return null;
+  },
+});
+
+/** Try the moment that caught you again, once the first answers are in. */
+export const replay = mutation({
+  args: asTrainee,
+  returns: v.null(),
+  handler: async (ctx, { code, key }) => {
+    const room = await requireTrainee(ctx, code, key);
+    const call = room.currentCall && (await ctx.db.get(room.currentCall));
+    if (call && call.outcome === "leaked" && (call.review || call.replay)) await replayCall(ctx, call);
     return null;
   },
 });
