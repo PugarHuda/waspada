@@ -1,11 +1,13 @@
 import { useQuery } from "convex/react";
 import { useEffect, useRef, type ReactNode } from "react";
+import { isPush } from "../drill/scoring";
 import { remember } from "./memory";
 import { api } from "../convex/_generated/api";
 import type { Outcome } from "../drill/engine";
 import { ScoreDial } from "./Phone";
 import { Marked, Questions } from "./Questions";
 import { TACTICS, go, publisher, useDemo, type Call, type Room } from "./shared";
+import { Swap } from "./Caller";
 import { NextSteps, TakeTurn } from "./NextSteps";
 import { Timeline } from "./Timeline";
 import { verdict } from "./verdict";
@@ -23,6 +25,8 @@ export function Ending({ room, call, me, outcome, again, retry, took, surprise }
   // Most first-time visitors only listen, and never learn that she would have listened to them.
   const silent = room.isDemo && outcome === "leaked" && !call.messages.some((m) => m.role === "family");
 
+  const before = room.history.findLast((h) => h.attempt < call.attempt && h.name === room.traineeName && h.late !== null)?.late;
+
   const mine = !!again;
   useEffect(() => {
     if (mine && call.review && score !== null) remember(room.traineeName, { score, missed: call.review.missed ?? [], at: Date.now() });
@@ -39,6 +43,8 @@ export function Ending({ room, call, me, outcome, again, retry, took, surprise }
           {call.wordUse === "told" && <p>The family word was said out loud before the caller proved they knew it. Ask for it, and let them say it.</p>}
           {call.wordUse === "asked" && <p>Asking for the family word was a good move. Only real family can answer.</p>}
           {call.replay && outcome !== "leaked" && outcome !== "timeout" && <p><strong>That was the moment that got past you before.</strong> This time you gave nothing away.</p>}
+          {call.playedBy && !waiting && <p>{call.playedBy} played the caller. {call.genuine ? "They were dealt an honest one." : "They were dealt a scammer."}</p>}
+          {again && room.actor && <p><strong>{room.actor.name} will play your next caller.</strong> It could be a scam or honest.</p>}
           {silent && <p><strong>Nobody whispered to her.</strong> She does what her family tells her. Try again, and help her this time.</p>}
         </div>
         {desk && <div className="desk"><h2>{desk.from}</h2><p>“{desk.text}”</p></div>}
@@ -50,12 +56,13 @@ export function Ending({ room, call, me, outcome, again, retry, took, surprise }
               <li><strong>{call.decision}</strong> of 60 for the call</li>
               <li>{call.review ? <><strong>{call.review.points}</strong> of 40 for spotting it</> : "40 more for spotting it"}</li>
               {call.seconds !== null && <li>{call.seconds} {call.seconds === 1 ? "second" : "seconds"} on the line</li>}
+              {call.late !== null && <li><strong>{call.late}</strong> of them after the first trick{typeof before === "number" && before !== call.late && <>, {Math.abs(before - call.late)} {before > call.late ? "fewer" : "more"} than last time</>}</li>}
             </ul>
           </div>
         )}
         {room.history.length > 1 && (
           <ul className="tries" aria-label="Every call so far">
-            {room.history.map((h) => <li key={h.attempt}>{h.name}, call {h.attempt}: <strong>{h.score ?? "no score"}</strong></li>)}
+            {room.history.map((h) => <li key={h.attempt}>{h.name}, call {h.attempt}: <strong>{h.score ?? "no score"}</strong>{h.late !== null && `, stayed ${h.late} s after the first trick`}</li>)}
           </ul>
         )}
         {retry && call.canRetry && (
@@ -71,7 +78,7 @@ export function Ending({ room, call, me, outcome, again, retry, took, surprise }
               {!silent && <button className="plain" onClick={demo.play}>Replay the call</button>}
             </div>
           ) : waiting ? <p className="hint">{room.traineeName} is answering a few questions about the call.</p>
-          : <TakeTurn room={room} me={me} took={took} />}
+          : <><TakeTurn room={room} me={me} took={took} /><Swap room={room} me={me} took={took} /></>}
         {call.coaching && <Coached coaching={call.coaching} />}
         {!waiting && surprise}
         {!waiting && <NextSteps room={room} score={score} />}
@@ -134,7 +141,7 @@ export function Transcript({ call, trainee }: { call: Call; trainee: string }) {
     if (!call.outcome) list.current?.scrollTo(0, list.current.scrollHeight);
   }, [call.messages.length, call.callerBusy, call.outcome]);
   // The first push after the introduction is all anyone needs to hear.
-  const enough = call.genuine === false ? call.messages.find((m) => m.tactic && m.tactic !== "authority")?.id : undefined;
+  const enough = call.genuine === false ? call.messages.find((m) => isPush(m.tactic))?.id : undefined;
   return (
     <ol ref={list} className="talk" tabIndex={0} aria-live="polite" aria-label="What was said">
       {call.messages.map((m) => (
@@ -145,7 +152,7 @@ export function Transcript({ call, trainee }: { call: Call; trainee: string }) {
           {m.id === enough && <strong className="enough">The best moment to hang up was here.</strong>}
         </li>
       ))}
-      {!call.outcome && call.callerBusy && <li className="caller busy"><p>{call.messages.length ? `${call.caller} is talking…` : "Ringing…"}</p></li>}
+      {!call.outcome && call.callerBusy && !(call.choices && call.messages.length) && <li className="caller busy"><p>{!call.messages.length ? "Ringing…" : call.playedBy ? `${call.caller} is thinking…` : `${call.caller} is talking…`}</p></li>}
     </ol>
   );
 }

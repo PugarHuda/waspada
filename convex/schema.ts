@@ -52,6 +52,8 @@ export const review = v.object({ saidGenuine: v.boolean(), right: v.number(), to
   missed: v.optional(v.array(tactic)),
 });
 
+export const actor = v.object({ name: v.string(), key: v.string() });
+
 /** Out of three each. */
 export const mark = v.object({ scams: v.number(), genuine: v.number() });
 
@@ -68,6 +70,8 @@ export default defineSchema({
     // A surprise call they agreed to: which one, and whether it is ringing now.
     expecting: v.optional(v.number()),
     ringing: v.optional(v.boolean()),
+    // The relative who will play the next caller. Only they hold the key.
+    actor: v.optional(actor),
   }).index("by_code", ["code"]),
 
   calls: defineTable({
@@ -97,6 +101,9 @@ export default defineSchema({
     decision: v.optional(v.number()),
     review: v.optional(review),
     stoppedBy: v.optional(v.string()),
+    actor: v.optional(actor),
+    // Seconds they stayed after the first trick. The number that practice should shrink.
+    late: v.optional(v.number()),
   }).index("by_room", ["roomId", "attempt"]),
 
   messages: defineTable({

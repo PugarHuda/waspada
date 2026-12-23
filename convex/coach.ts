@@ -71,6 +71,19 @@ export const answer = mutation({
   },
 });
 
+/** Someone watching offers to play the next caller. Whether that caller is honest is still dealt at random. */
+export const playCaller = mutation({
+  args: { code: v.string(), name: v.string() },
+  returns: v.string(),
+  handler: async (ctx, { code, name }) => {
+    const room = await roomByCode(ctx, code);
+    if (!room || room.isDemo || room.actor || (await liveCall(ctx, room))) throw new ConvexError("Someone is already playing the caller. Wait for the next call.");
+    const key = crypto.randomUUID();
+    await ctx.db.patch(room._id, { actor: { name: cleanName(name, "Family"), key } });
+    return key;
+  },
+});
+
 /** Hands the phone to someone else in the family. Their key replaces the last one. */
 export const takeTurn = mutation({
   args: { code: v.string(), name: v.string() },

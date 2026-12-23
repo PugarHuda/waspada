@@ -2,7 +2,7 @@
 
 - **Project:** Waspada
 - **Event:** Build Break
-- **What it does:** Families practise scam calls together: a pretend caller rings one person on a web page while the others watch live, see each trick named, whisper what to do, and can cut the line. Some callers are genuine.
+- **What it does:** Families practise scam calls together: a pretend caller rings one person on a web page while the others watch live, see each trick named, whisper what to do, and can cut the line. A relative can also play the caller. Some callers are genuine.
 - **Live app:** https://quirky-porpoise-190.convex.site
 - **Repo:** https://github.com/PugarHuda/waspada
 - **Frontend:** Convex static hosting
@@ -13,7 +13,7 @@
 - **Auth:** none
 - **AI models:** qwen3.5-4b-32k-fast and gemma-4-31b (AssemblyAI LLM Gateway), assemblyai-stt-3-7-realtime-agent, assemblyai-tts-1-1
 - **Started:** 2026-12-22T05:17:10Z
-- **Last updated:** 2026-12-23T07:09:38Z
+- **Last updated:** 2026-12-23T07:36:42Z
 
 ## Partner evidence
 
@@ -182,3 +182,13 @@ person, so code now refuses any advice, promise or invented reason. In the last
 run twelve reactions were used, scoring 0.88 out of 1 for picking up what was
 said, and eight were refused, some of them harmless. The written line plays
 instead (`convex/evals.ts`, `drill/engine.ts`).
+
+### 2026-12-23 - playing the scammer
+A relative can now play the caller. They are dealt a scammer or an honest caller
+at random, pick from written lines, and an AI voice says them. Nobody can type
+their own words, so a stranger with a room code can't either
+(`convex/calls.ts`, `drill/scoring.ts`, `src/Caller.tsx`).
+
+Each scam call now shows how many seconds someone stayed after the first trick,
+next to their last call: one number that practice should shrink. Today's call is
+now heard, not read (`convex/model.ts`, `src/Today.tsx`).

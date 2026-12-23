@@ -3,7 +3,7 @@ import { SCRIPTS } from "../drill/scenarios";
 import { TACTICS } from "./shared";
 
 const KEY = "waspada:days";
-const ALL = Object.values(SCRIPTS);
+const ALL = Object.entries(SCRIPTS);
 type Done = { day: number; run: number; saidScam: boolean };
 const read = (): Done | null => { try { return JSON.parse(localStorage.getItem(KEY) ?? "null") as Done | null; } catch { return null; } };
 
@@ -11,7 +11,7 @@ const read = (): Done | null => { try { return JSON.parse(localStorage.getItem(K
 export function Today() {
   const now = new Date();
   const day = Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86_400_000);
-  const script = ALL[(day * 7) % ALL.length];
+  const [name, script] = ALL[(day * 7) % ALL.length];
   const [done, setDone] = useState(read);
   const answered = done?.day === day ? done : null;
   const guess = (saidScam: boolean) => {
@@ -24,9 +24,13 @@ export function Today() {
     <section className="prose">
       <h1>Today’s call</h1>
       <p className="lead">{script.caller} rings, and says they’re from {script.org}. Scam or genuine?</p>
-      <ol className="talk">
-        {lines.map((l) => <li key={l.text} className="caller"><p>{l.text}</p>{answered && l.tactic && <span className="trick">{TACTICS[l.tactic].name}</span>}</li>)}
-      </ol>
+      <div className="heard">
+        <audio controls preload="none" src={`/today/${name}.mp3`} aria-label="Today’s call" />
+        {!answered && <details><summary>Read it instead</summary>{lines.map((l) => <p key={l.text}>{l.text}</p>)}</details>}
+      </div>
+      {answered && <ol className="talk">
+        {lines.map((l) => <li key={l.text} className="caller"><p>{l.text}</p>{l.tactic && <span className="trick">{TACTICS[l.tactic].name}</span>}</li>)}
+      </ol>}
       {answered ? (
         <>
           <p className="marked" role="status"><strong>{answered.saidScam === !script.genuine ? "You got it." : "Not this time."}</strong> {script.genuine ? "This caller was genuine. They asked for nothing risky, and didn’t mind being checked." : "This caller was a scammer."}</p>

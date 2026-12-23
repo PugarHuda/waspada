@@ -7,7 +7,7 @@ import { CALL_LIMIT_MS, type Outcome } from "../drill/engine";
 import { limits } from "./limits";
 import { numbers, pickUp, type Rang } from "../drill/callback";
 import { NAMES, SCRIPTS, WORDS, recast, storyId, type Script, type Tactic, type Trap } from "../drill/scenarios";
-import { decision } from "../drill/scoring";
+import { decision, isPush } from "../drill/scoring";
 import { voiceLine } from "./speech";
 
 const LETTERS = "ABCDEFGHJKMNPQRSTUVWXYZ";
@@ -48,8 +48,9 @@ export async function insertRoom(ctx: MutationCtx, traineeName: string, isDemo: 
 }
 
 /** The first call is the bank scam. After that, about a third are genuine, and never more than three scams in a row. */
-async function pickScript(ctx: MutationCtx, heard: Script[]): Promise<Script> {
-  if (heard.length === 0) return SCRIPTS.bank;
+async function pickScript(ctx: MutationCtx, heard: Script[], played: boolean): Promise<Script> {
+  // A relative who knows the first call is always the bank would give it away.
+  if (heard.length === 0 && !played) return SCRIPTS.bank;
   const stories = (await ctx.db.query("stories").order("desc").take(8)).map((s) => s.script);
   const wantGenuine = randomInt(3) === 0 || (heard.length >= 3 && heard.slice(0, 3).every((s) => !s.genuine));
   const pool = [...Object.values(SCRIPTS), ...stories].filter((s) => s.genuine === wantGenuine);
@@ -61,7 +62,7 @@ async function pickScript(ctx: MutationCtx, heard: Script[]): Promise<Script> {
 
 export async function startCall(ctx: MutationCtx, room: Doc<"rooms">, lastMissed?: Tactic[]) {
   const before = (await ctx.db.query("calls").withIndex("by_room", (q) => q.eq("roomId", room._id)).order("desc").take(20)).filter((c) => !c.replay);
-  const script = await pickScript(ctx, before.map((c) => c.script));
+  const script = await pickScript(ctx, before.map((c) => c.script), !!room.actor);
   const traps: Trap[] = ["code", "transfer", "remote"];
   const callId = await ctx.db.insert("calls", {
     roomId: room._id,
@@ -73,6 +74,7 @@ export async function startCall(ctx: MutationCtx, room: Doc<"rooms">, lastMissed
     trap: script.genuine ? traps[randomInt(3)] : (script.trap ?? "code"),
     ...fresh(),
     linesDelivered: 0,
+    actor: room.actor,
   });
   await ringPhone(ctx, room._id, callId, 0);
 }
@@ -86,7 +88,7 @@ export async function replayCall(ctx: MutationCtx, { roomId, attempt, trainee, s
 const fresh = () => ({ practiceCode: String(100000 + randomInt(900000)), heard: "", callerBusy: true, verified: false, startedAt: Date.now() });
 
 async function ringPhone(ctx: MutationCtx, roomId: Id<"rooms">, callId: Id<"calls">, index: number) {
-  await ctx.db.patch(roomId, { currentCall: callId, expecting: undefined, ringing: undefined });
+  await ctx.db.patch(roomId, { currentCall: callId, expecting: undefined, ringing: undefined, actor: undefined });
   await ctx.scheduler.runAfter(1200, internal.calls.deliver, { callId, index });
   await ctx.scheduler.runAfter(CALL_LIMIT_MS, internal.calls.expire, { callId });
 }
@@ -94,8 +96,10 @@ async function ringPhone(ctx: MutationCtx, roomId: Id<"rooms">, callId: Id<"call
 export async function endCall(ctx: MutationCtx, call: Doc<"calls">, ending: Outcome, stoppedBy?: string) {
   // Hanging up before a word is said shows nothing, so it earns nothing.
   const how = call.linesDelivered === 0 ? "timeout" : ending;
+  const push = call.script.genuine || call.replay ? undefined : (await recentMessages(ctx, call._id, 80)).findLast((m) => isPush(m.tactic));
   await ctx.db.patch(call._id, {
     outcome: how,
+    late: push && Math.max(0, Math.round((Date.now() - push._creationTime) / 1000)),
     decision: call.replay ? undefined : decision(how, call.script, call.linesDelivered, call.verified, call.rang),
     endedAt: Date.now(),
     callerBusy: false,

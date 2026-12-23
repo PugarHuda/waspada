@@ -33,5 +33,5 @@ export const recast = (script: Script, name: string): Script => ({
 /** Pretend words, one per room, so nobody types their real one. */
 export const WORDS = ["lantern", "papaya", "teapot", "marigold", "tambourine", "pancake"];
 
-/** The same story keeps the same id whoever is calling. */
-export const storyId = (s: Script) => s.lines.map((l) => l.text.replaceAll(s.caller, "")).join("|");
+/** The same story keeps the same id whoever is calling, and in whatever order they said it. */
+export const storyId = (s: Script) => s.lines.map((l) => l.text.replaceAll(s.caller, "")).sort().join("|");

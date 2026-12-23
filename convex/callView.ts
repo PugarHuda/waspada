@@ -5,7 +5,7 @@ import { internalQuery, type QueryCtx } from "./_generated/server";
 import { recentMessages } from "./model";
 import { coaching } from "../drill/coaching";
 import { outcome, pick, review, rang, source, tactic, trap } from "./schema";
-import { pressure, quiz, replayFrom } from "../drill/scoring";
+import { nextLines, pressure, quiz, replayFrom } from "../drill/scoring";
 
 export const callView = v.object({
   id: v.id("calls"),
@@ -26,6 +26,11 @@ export const callView = v.object({
   canRetry: v.boolean(),
   wordUse: v.union(v.literal("asked"), v.literal("told"), v.null()),
   seconds: v.union(v.number(), v.null()),
+  // Seconds on the line after the first trick.
+  late: v.union(v.number(), v.null()),
+  playedBy: v.union(v.string(), v.null()),
+  // Sent only to the relative playing the caller.
+  choices: v.union(v.array(v.object({ line: v.number(), tactic: v.union(tactic, v.null()), text: v.string() })), v.null()),
   // Withheld until the questions are answered.
   genuine: v.union(v.boolean(), v.null()),
   source: v.union(source, v.null()),
@@ -51,7 +56,7 @@ export const callView = v.object({
   ),
 });
 
-export async function showCall(ctx: QueryCtx, call: Doc<"calls">, messages: Doc<"messages">[], isTrainee: boolean, isDemo: boolean) {
+export async function showCall(ctx: QueryCtx, call: Doc<"calls">, messages: Doc<"messages">[], isTrainee: boolean, isDemo: boolean, key?: string) {
   const { script, outcome: how } = call;
   const revealed = how === "timeout" || !!call.review || (!!how && !!call.replay);
   // Spotting the trick is the exercise, so whoever answers the questions sees no labels before that.
@@ -76,6 +81,9 @@ export async function showCall(ctx: QueryCtx, call: Doc<"calls">, messages: Doc<
     canRetry: !!how && (!!call.review || !!call.replay) && replayFrom(script, call.linesDelivered, how, call.review?.missed) !== null,
     wordUse: call.wordUse ?? null,
     seconds: call.endedAt ? Math.round((call.endedAt - call.startedAt) / 1000) : null,
+    late: revealed ? (call.late ?? null) : null,
+    playedBy: call.actor?.name ?? null,
+    choices: !how && call.actor && call.actor.key === key ? nextLines(script, call.linesDelivered).map((line) => ({ line, tactic: script.lines[line].tactic ?? null, text: script.lines[line].text })) : null,
     genuine: revealed ? script.genuine : null,
     source: revealed ? (script.source ?? null) : null,
     coaching: how && revealed && !call.replay ? coaching(messages, script.genuine, how) : null,

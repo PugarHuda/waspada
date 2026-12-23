@@ -3,6 +3,7 @@ import { useMutation, useQuery } from "convex/react";
 import { useEffect, useState, type ReactNode } from "react";
 import { api } from "../convex/_generated/api";
 import { Coach, TraineeControls } from "./Controls";
+import { Lines, Swap } from "./Caller";
 import { Cord } from "./Cord";
 import { Ending, Transcript } from "./Ending";
 import { Problem, TACTICS, go, keyFor, type Room } from "./shared";
@@ -68,7 +69,7 @@ function Drill({ room, secret, me, rename, took }: {
   const retry = () => { unlock(); if (secret) void replay({ code, key: secret }); };
 
   const surprise = isTrainee && secret ? <Surprise room={room} secret={secret} answer={begin} /> : undefined;
-  if (!call) return <Lobby room={room} watchers={watchers} me={me} rename={rename} begin={begin} surprise={surprise} />;
+  if (!call) return <Lobby room={room} watchers={watchers} me={me} rename={rename} begin={begin} surprise={surprise} took={took} />;
   return (
     <div className="drill" data-live={live} data-watching={!isTrainee}>
       {live && <h1 className="unseen">Call from {call.caller}</h1>}
@@ -94,7 +95,7 @@ function Drill({ room, secret, me, rename, took }: {
         </div>
         {live && (
           <aside>
-            {isTrainee && secret ? <TraineeControls room={room} call={call} secret={secret} /> : <Coach call={call} code={code} me={me} trainee={room.traineeName} guide={room.isDemo} />}
+            {isTrainee && secret ? <TraineeControls room={room} call={call} secret={secret} /> : call.choices && secret ? <Lines call={call} choices={call.choices} code={code} secret={secret} trainee={room.traineeName} /> : <Coach call={call} code={code} me={me} trainee={room.traineeName} guide={room.isDemo} />}
             <label className="check">
               <input type="checkbox" checked={sound} onChange={(e) => { unlock(); setSound(e.target.checked); }} />
               Hear the call, in AI voices
@@ -107,7 +108,7 @@ function Drill({ room, secret, me, rename, took }: {
   );
 }
 
-function Lobby({ room, watchers, me, rename, begin, surprise }: { room: Room; watchers: string[]; me: string; rename: (n: string) => void; begin: () => void; surprise?: ReactNode }) {
+function Lobby({ room, watchers, me, rename, begin, surprise, took }: { room: Room; took: (key: string) => void; watchers: string[]; me: string; rename: (n: string) => void; begin: () => void; surprise?: ReactNode }) {
   return (
     <section className="lobby">
       <h1>{room.isTrainee ? `Ready when you are, ${room.traineeName}` : `Waiting for ${room.traineeName} to pick up`}</h1>
@@ -127,9 +128,11 @@ function Lobby({ room, watchers, me, rename, begin, surprise }: { room: Room; wa
           <p className="lead">You’ll see every trick the caller uses. {room.traineeName} won’t. Whisper what to do, and cut the line if it goes too far.</p>
           <label htmlFor="me">Your name</label>
           <input id="me" defaultValue={me} maxLength={24} onBlur={(e) => rename(e.target.value.trim() || me)} />
+          <Swap room={room} me={me} took={took} />
         </>
       )}
       <p aria-live="polite">{watchers.length ? `Watching: ${watchers.join(", ")}` : "Nobody is watching yet. You can still start."}</p>
+      {room.isTrainee && room.actor && <p><strong>{room.actor.name} will play the caller.</strong> It could be a scam or honest.</p>}
       {room.isTrainee && <button className="primary large" onClick={begin}>Answer the call</button>}
       {surprise}
     </section>

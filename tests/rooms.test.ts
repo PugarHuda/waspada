@@ -134,7 +134,7 @@ test("the answers stay hidden until the questions are answered, once, by the rig
   await t.mutation(api.coach.answer, { code, key, saidGenuine: true, picks: ["none"] });
   const after = (await t.query(api.rooms.view, { code, key }))!;
   expect(after.call).toMatchObject({ genuine: false, review: { right: 2, total: 2, points: 40 }, questions: null });
-  expect(after.history).toEqual([{ attempt: 1, name: "Sari", score: 100 }]);
+  expect(after.history).toEqual([{ attempt: 1, late: 0, name: "Sari", score: 100 }]);
 });
 
 test("a genuine caller turns up at least once in every four calls", async () => {
@@ -339,4 +339,43 @@ test("a surprise call rings once, gives up, and can be called off", async () => 
   await t.mutation(api.calls.start, { code, key });
   expect(await phone()).toBe("quiet");
   expect((await t.query(api.rooms.view, { code }))!.call!.outcome).toBeNull();
+});
+
+test("a relative can play the caller, with written lines only", async () => {
+  const t = setup();
+  const { code, traineeKey: key } = await t.mutation(api.rooms.create, { name: "Sari" });
+  const wait = async (ms: number) => { vi.advanceTimersByTime(ms); await t.finishInProgressScheduledFunctions(); };
+  const actor = await t.mutation(api.coach.playCaller, { code, name: "Maya" });
+  await expect(t.mutation(api.coach.playCaller, { code, name: "Tom" })).rejects.toThrow();
+  await t.mutation(api.calls.start, { code, key });
+  // Dealt at random, so fix it to a scam here.
+  await t.run(async (ctx) => ctx.db.patch((await ctx.db.query("calls").first())!._id, { script: SCRIPTS.bank }));
+  await wait(1300);
+  const see = async (as?: string) => (await t.query(api.rooms.view, { code, key: as }))!.call!;
+  expect((await see(key)).choices).toBeNull();
+  expect((await see()).choices).toBeNull();
+  const choices = (await see(actor)).choices!;
+  expect(choices.map((c) => c.tactic)).toEqual(["fear", "urgency", "isolation", "secret", "comfort"]);
+  // Not before the person has answered, and never with someone else's key.
+  await t.mutation(api.calls.choose, { code, key: actor, line: choices[2].line });
+  await wait(100);
+  expect((await see()).messages).toHaveLength(1);
+  await expect(t.mutation(api.calls.choose, { code, key, line: 1 })).rejects.toThrow();
+  await t.mutation(api.calls.say, { code, key, text: "Hmm" });
+  await t.mutation(api.calls.choose, { code, key: actor, line: choices[2].line });
+  await wait(100);
+  expect((await see()).messages.at(-1)).toMatchObject({ role: "caller", tactic: "isolation", text: SCRIPTS.bank.lines[3].text });
+  // Left alone, the caller carries on.
+  await t.mutation(api.calls.say, { code, key, text: "Hmm" });
+  await wait(15_100);
+  expect((await see()).messages.at(-1)).toMatchObject({ role: "caller", tactic: "fear" });
+  await t.mutation(api.calls.hangUp, { code, key });
+  const { questions, late } = await see(key);
+  expect(late).toBeNull();
+  await t.mutation(api.coach.answer, { code, key, saidGenuine: false, picks: questions!.map(() => "none" as const) });
+  const room = (await t.query(api.rooms.view, { code, key }))!;
+  // From the first trick after the introduction.
+  expect(room.call!.late).toBeGreaterThanOrEqual(15);
+  expect(room.history[0].late).toBe(room.call!.late);
+  expect(room.actor).toBeNull();
 });

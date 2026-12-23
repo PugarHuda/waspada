@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { isPush } from "../drill/scoring";
 import { TACTICS, type Call } from "./shared";
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
@@ -13,8 +14,7 @@ export function Timeline({ call, trainee }: { call: Call; trainee: string }) {
     { name: "Family", kind: "family", marks: spoken.filter((m) => m.role === "family") },
     { name: trainee, kind: "trainee", marks: spoken.filter((m) => m.role === "trainee") },
   ].filter((l) => l.marks.length);
-  // An introduction alone is no reason to hang up. The first push after it is.
-  const enough = call.genuine === false ? spoken.find((m) => m.tactic && m.tactic !== "authority") : undefined;
+  const enough = call.genuine === false ? spoken.find((m) => isPush(m.tactic)) : undefined;
   const left = (at: number) => `${(Math.min(at, end) / end) * 100}%`;
   const shown = spoken.find((m) => m.id === open);
   if (spoken.length < 2) return null;

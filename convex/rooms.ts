@@ -39,8 +39,10 @@ export const view = query({
       phone: v.union(v.literal("quiet"), v.literal("expecting"), v.literal("ringing")),
       voiceReady: v.boolean(),
       word: v.union(v.string(), v.null()),
+      // Who has offered to play the next caller, and whether that is you.
+      actor: v.union(v.object({ name: v.string(), isMe: v.boolean() }), v.null()),
       call: v.union(v.null(), callView),
-      history: v.array(v.object({ attempt: v.number(), name: v.string(), score: v.union(v.number(), v.null()) })),
+      history: v.array(v.object({ attempt: v.number(), name: v.string(), score: v.union(v.number(), v.null()), late: v.union(v.number(), v.null()) })),
     }),
   ),
   handler: async (ctx, { code, key }) => {
@@ -60,11 +62,14 @@ export const view = query({
       phone: room.ringing ? "ringing" as const : room.expecting ? "expecting" as const : "quiet" as const,
       voiceReady: !!process.env.ASSEMBLYAI_API_KEY,
       word: room.word ?? null,
-      call: call && (await showCall(ctx, call, messages, isTrainee, room.isDemo)),
+      actor: room.actor ? { name: room.actor.name, isMe: room.actor.key === key } : null,
+      call: call && (await showCall(ctx, call, messages, isTrainee, room.isDemo, key)),
       history: calls.reverse().filter((c) => c.outcome && !c.replay).map((c) => ({
         attempt: c.attempt,
         name: c.trainee ?? room.traineeName,
         score: c.decision === undefined ? null : c.decision + (c.review?.points ?? 0),
+        // Only scams have one, so it waits for the questions.
+        late: c.review ? (c.late ?? null) : null,
       })),
     };
   },

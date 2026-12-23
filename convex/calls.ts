@@ -1,21 +1,23 @@
 // One call, turn by turn. The scheduler plays the caller, so the drill keeps its pace
 // even if every browser watching it is closed.
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import { internalMutation, mutation, type MutationCtx } from "./_generated/server";
 import { DEMO_NAME } from "./demo";
 import { callerLine, gaveIn, hear, intentOf, nudge, wordUse } from "../drill/engine";
 import { FAMILY } from "../drill/scenarios";
-import { replayFrom } from "../drill/scoring";
+import { bringForward, nextLines, replayFrom } from "../drill/scoring";
 import { limits } from "./limits";
-import { endCall, liveCall, randomInt, recentMessages, replayCall, requireTrainee, ringBack, startCall } from "./model";
+import { endCall, liveCall, randomInt, recentMessages, replayCall, requireTrainee, ringBack, roomByCode, startCall } from "./model";
 import { rang, tactic } from "./schema";
 import { voiceLine } from "./speech";
 
 export const MAX_MESSAGES = 70;
 /** How long a silence lasts before the caller fills it. Long enough to type a reply. */
 const QUIET_MS = 20_000;
+/** How long a relative playing the caller has to choose a line before the caller carries on without them. */
+const CHOOSE_MS = 15_000;
 
 export async function traineeSays(ctx: MutationCtx, call: Doc<"calls">, raw: string, scripted: boolean) {
   const { text, heard, leaked } = hear(raw.trim().slice(0, 400), call.practiceCode, call.heard);
@@ -41,12 +43,12 @@ export async function traineeSays(ctx: MutationCtx, call: Doc<"calls">, raw: str
   await ctx.db.patch(call._id, { callerBusy: true });
   // Refusing and checking have written answers, which push back better than the AI does.
   const useAi =
-    intent !== "refuse" && intent !== "verify" && !scripted && !word && !call.script.genuine && index > 0 && !!process.env.ASSEMBLYAI_API_KEY &&
+    intent !== "refuse" && intent !== "verify" && !scripted && !word && !call.script.genuine && !call.actor && index > 0 && !!process.env.ASSEMBLYAI_API_KEY &&
     (await limits.limit(ctx, "aiLinePerRoom", { key: call.roomId })).ok &&
     (await limits.limit(ctx, "aiLine")).ok;
   if (useAi) await ctx.scheduler.runAfter(0, internal.caller.speak, { callId: call._id, index });
   // With AI on, this is only the backstop: deliver ignores a second line.
-  await ctx.scheduler.runAfter(useAi ? 5000 : talking + 1100, internal.calls.deliver, { callId: call._id, index });
+  await ctx.scheduler.runAfter(call.actor ? CHOOSE_MS : useAi ? 5000 : talking + 1100, internal.calls.deliver, { callId: call._id, index });
 }
 
 const asTrainee = { code: v.string(), key: v.string() };
@@ -110,6 +112,22 @@ export const say = mutation({
   handler: async (ctx, { code, key, text }) => {
     const call = await liveCall(ctx, await requireTrainee(ctx, code, key));
     if (call) await traineeSays(ctx, call, text, false);
+    return null;
+  },
+});
+
+/** A relative playing the caller picks the next line, once the person has answered the last one. */
+export const choose = mutation({
+  args: { ...asTrainee, line: v.number() },
+  returns: v.null(),
+  handler: async (ctx, { code, key, line }) => {
+    const room = await roomByCode(ctx, code);
+    const call = room && (await liveCall(ctx, room));
+    if (!call || call.actor?.key !== key) throw new ConvexError("Only the person playing the caller can do that.");
+    const index = call.linesDelivered;
+    if (!call.callerBusy || index === 0 || !nextLines(call.script, index).includes(line)) return null;
+    await ctx.db.patch(call._id, { script: bringForward(call.script, index, line) });
+    await ctx.scheduler.runAfter(0, internal.calls.deliver, { callId: call._id, index });
     return null;
   },
 });

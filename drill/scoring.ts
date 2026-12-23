@@ -23,6 +23,26 @@ export function decision(outcome: Outcome, script: Script, linesDelivered: numbe
   return Math.min(DECISION_MAX, Math.max(39, 60 - 3 * Math.max(0, linesDelivered - 2)) + bonus);
 }
 
+/** An introduction alone is no reason to hang up. Any other trick is. */
+export const isPush = (tactic?: Tactic | null) => !!tactic && tactic !== "authority";
+
+/**
+ * What a relative playing the caller may say next. Only written lines, so nobody can put words of their own
+ * in a caller's mouth: the next line of each trick for a scammer, or the next two for an honest caller.
+ */
+export function nextLines(script: Script, linesDelivered: number): number[] {
+  const left = script.lines.map((_, i) => i).slice(linesDelivered);
+  if (script.genuine) return left.slice(0, 2);
+  return left.filter((i, n) => left.findIndex((j) => script.lines[j].tactic === script.lines[i].tactic) === n);
+}
+
+/** Moves the chosen line to the front of what is left. Scores and questions then work as on any other call. */
+export function bringForward(script: Script, linesDelivered: number, chosen: number): Script {
+  const lines = [...script.lines];
+  lines.splice(linesDelivered, 0, ...lines.splice(chosen, 1));
+  return { ...script, lines };
+}
+
 /** The line to go back to: the one that won, or the first trick that got past them. Nothing if there is nothing to redo. */
 export function replayFrom(script: Script, linesDelivered: number, outcome: Outcome, missed: Tactic[] = []): number | null {
   if (script.genuine || linesDelivered === 0 || outcome === "timeout") return null;

@@ -37,11 +37,13 @@ The AI never runs the drill. The order of the tricks, the score and the check fo
 
 **Caught off guard.** Agree to be rung in the next ten minutes or hour, then get on with something else. The page rings at a random moment. It has to stay open, because no real phone number is ever used.
 
-**The timeline.** After the questions you see when each trick landed, when the family stepped in, and the best moment to have hung up.
+**Playing the caller.** Someone watching can press **I'll play the caller**. They are dealt a scammer or an honest caller at random and choose which written line comes next. Nobody can type their own words into a caller's mouth (`src/Caller.tsx`).
+
+**The timeline.** After the questions you see when each trick landed, when the family stepped in, and the best moment to have hung up. It also counts the seconds you stayed after the first trick, and compares them with your last call.
 
 **Trying again.** If a trick got past you, you can go back to that exact line and answer it differently. That second go is never scored.
 
-**Between calls.** [Today's call](https://quirky-porpoise-190.convex.site/#/today) is one short call a day. [The card](https://quirky-porpoise-190.convex.site/#/card) is for the fridge, and leaves the family word off on purpose. Calendar reminders come after a day, a week, a month and three months.
+**Between calls.** [Today's call](https://quirky-porpoise-190.convex.site/#/today) is one short recorded call a day. [The card](https://quirky-porpoise-190.convex.site/#/card) is for the fridge, and leaves the family word off on purpose. Calendar reminders come after a day, a week, a month and three months.
 
 **Silence.** If you say nothing, the caller asks if you're there, then carries on, as a real one would.
 
